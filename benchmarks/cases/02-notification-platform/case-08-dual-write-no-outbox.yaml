@@ -58,6 +58,8 @@ architecture:
           responsibility: Event streaming.
           messaging:
             overload_policy: bounded_retention
+          deployment:
+            replicas: 2
         - id: notify-worker
           name: Notification Worker
           type: background_worker
@@ -68,17 +70,40 @@ architecture:
           behavior:
             idempotent: true
             idempotency_key: id
+            retry_policy:
+              max_attempts: 3
+              backoff: exponential
+              jitter: true
+              dead_letter_target: notify-worker-dlq
+        - id: notify-worker-dlq
+          name: Notification Worker DLQ
+          type: message_queue
+          technology: DLQ
+          responsibility: Dead letter quarantine for exhausted messages.
+          messaging:
+            overload_policy: alert_on_message
+            delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
       connections:
         - id: c08-user-api
           from: end-user
           to: notify-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c08-api-db
           from: notify-api
           to: notify-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c08-api-queue
           from: notify-api
           to: notify-queue
@@ -89,3 +114,9 @@ architecture:
           to: notify-worker
           protocol: asynchronous
           transport: kafka
+        - id: edge-notify-worker-to-notify-worker-dlq
+          from: notify-worker
+          to: notify-worker-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

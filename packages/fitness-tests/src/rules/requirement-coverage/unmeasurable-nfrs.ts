@@ -6,6 +6,10 @@ export const unmeasurableNFRsTest: FitnessTest = {
   title: "Unmeasurable Non-Functional Requirements",
   category: "requirement_coverage",
   description: "Detects non-functional requirements (NFRs) lacking quantifiable targets or verification criteria.",
+  contract: {
+    severity: "warning",
+    invariant: "Availability, latency, throughput, durability, consistency, scalability, security, privacy, and cost requirements need a numeric target. A missing target is a warning, not an unknown.",
+  },
   evaluate(context): ArchitectureFinding[] {
     const findings: ArchitectureFinding[] = [];
     const nfrCategories = new Set([
@@ -15,6 +19,9 @@ export const unmeasurableNFRsTest: FitnessTest = {
       "durability",
       "consistency",
       "scalability",
+      "security",
+      "privacy",
+      "cost",
     ]);
 
     const { spec } = context;
@@ -28,7 +35,7 @@ export const unmeasurableNFRsTest: FitnessTest = {
             id: `finding-${req.id}-no-target`,
             testId: "REQ-COV-002",
             category: "requirement_coverage",
-            status: "unknown",
+            status: "warning",
             severity: "warning",
             title: `NFR "${req.id}" has no quantifiable target metrics`,
             summary: `NFR "${req.id}" in category "${req.category}" states "${req.statement}" but does not specify a measurable target (e.g., availability_percent, p95_latency_ms).`,

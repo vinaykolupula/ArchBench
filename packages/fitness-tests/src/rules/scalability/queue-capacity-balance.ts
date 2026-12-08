@@ -6,6 +6,10 @@ export const queueCapacityBalanceTest: FitnessTest = {
   title: "Queue Overload & Capacity Balance",
   category: "scalability",
   description: "Validates that message queues and event streams declare explicit overload and backpressure policies.",
+  contract: {
+    severity: "error when a queue has no consumer; warning when overload policy is missing",
+    invariant: "A message queue or event stream must declare an overload policy. A queue that is not a dead-letter queue must have a downstream consumer.",
+  },
   evaluate(context): ArchitectureFinding[] {
     const findings: ArchitectureFinding[] = [];
     const { alternative, graph } = context;

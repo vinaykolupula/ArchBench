@@ -4,6 +4,7 @@ import {
   Scale,
   CheckCircle2,
   AlertTriangle,
+  XCircle,
   ArrowRight,
   Boxes,
   Cpu,
@@ -49,8 +50,8 @@ export const ComparisonView: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {altEntries.map(([altId, alt]) => {
           const isActive = activeAltId === altId;
-          const score = alt.score ?? alt.summary?.score ?? 100;
-          const passed = alt.passed ?? (score >= 90);
+          const score = alt.score ?? alt.summary?.score ?? 0;
+          const status = alt.status ?? (alt.passed ? "passed" : "failed");
           const { criticalCount, warningCount, requirementCoverage } = alt.summary;
           const coveragePct = requirementCoverage?.percentage ?? 100;
           const vector = alt.justEnough?.complexityVector;
@@ -108,16 +109,24 @@ export const ComparisonView: React.FC = () => {
                     </span>
                     <span
                       className={`inline-flex items-center text-xs font-mono font-bold ${
-                        passed ? "text-emerald-400" : "text-amber-400"
+                        status === "passed"
+                          ? "text-emerald-400"
+                          : status === "warning"
+                          ? "text-amber-400"
+                          : "text-red-400"
                       }`}
                     >
-                      {passed ? (
+                      {status === "passed" ? (
                         <>
-                          <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> [PASS]
+                          <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> [PASSED]
+                        </>
+                      ) : status === "warning" ? (
+                        <>
+                          <AlertTriangle className="w-3.5 h-3.5 mr-1" /> [WARNING]
                         </>
                       ) : (
                         <>
-                          <AlertTriangle className="w-3.5 h-3.5 mr-1" /> [RISKS]
+                          <XCircle className="w-3.5 h-3.5 mr-1" /> [FAILED]
                         </>
                       )}
                     </span>

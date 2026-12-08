@@ -54,6 +54,8 @@ export interface RequirementCoverageSummary {
   percentage: number;
 }
 
+export type EvaluationStatus = "passed" | "warning" | "failed";
+
 export interface EvaluationSummary {
   score: number;
   totalFindings: number;
@@ -68,6 +70,7 @@ export interface EvaluationSummary {
 export interface AlternativeEvaluation {
   alternativeId: string;
   alternativeName: string;
+  status: EvaluationStatus;
   passed: boolean;
   score: number;
   summary: EvaluationSummary;
@@ -82,6 +85,8 @@ export interface EvaluationResult {
     evaluatedAt: string;
     profile: string;
   };
+  status: EvaluationStatus;
   passed: boolean;
+  errors: string[];
   alternatives: Record<string, AlternativeEvaluation>;
 }

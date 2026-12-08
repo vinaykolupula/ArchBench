@@ -8,12 +8,13 @@ export function evaluateEvolutionTriggers(
 
   for (const dec of alternative.decisions || []) {
     for (const trig of dec.evolution_triggers || []) {
+      const metricName = typeof trig.metric === "string" ? trig.metric.trim() : "";
       triggers.push({
         id: trig.id,
         metric: trig.metric,
         threshold: trig.threshold,
         action: trig.action,
-        status: "defined",
+        status: metricName ? "defined" : "unmonitored",
       });
     }
   }

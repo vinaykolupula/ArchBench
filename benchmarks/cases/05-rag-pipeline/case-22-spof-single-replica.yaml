@@ -63,13 +63,25 @@ architecture:
           to: doc-gw
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c22-gw-svc
           from: doc-gw
           to: doc-svc
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c22-svc-db
           from: doc-svc
           to: doc-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

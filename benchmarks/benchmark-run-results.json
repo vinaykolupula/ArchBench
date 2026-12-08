@@ -1,5 +1,5 @@
 {
-  "evaluatedAt": "2026-11-11T13:29:02.902Z",
+  "evaluatedAt": "2026-12-07T23:19:07.523Z",
   "totalCases": 50,
   "schemaValidationRate": 1,
   "metrics": {
@@ -10,7 +10,7 @@
     "recall": 1,
     "f1Score": 1
   },
-  "totalDurationMs": 70,
+  "totalDurationMs": 326,
   "cases": [
     {
       "id": "case-01-optimal-simple",
@@ -23,7 +23,8 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 9
+      "severityMismatch": false,
+      "durationMs": 48
     },
     {
       "id": "case-02-justified-cache",
@@ -36,7 +37,8 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 3
+      "severityMismatch": false,
+      "durationMs": 12
     },
     {
       "id": "case-03-speculative-microservices",
@@ -64,7 +66,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 5
+      "severityMismatch": false,
+      "durationMs": 28
     },
     {
       "id": "case-04-unbounded-retries",
@@ -86,7 +89,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 9
     },
     {
       "id": "case-05-sync-chain-cascade",
@@ -105,7 +109,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 9
     },
     {
       "id": "case-06-production-grade",
@@ -118,7 +123,8 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 12
     },
     {
       "id": "case-07-sync-chain-cascade",
@@ -137,7 +143,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 13
     },
     {
       "id": "case-08-dual-write-no-outbox",
@@ -156,7 +163,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 22
     },
     {
       "id": "case-09-missing-dlq-quarantine",
@@ -175,7 +183,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 19
     },
     {
       "id": "case-10-unconsumed-queue-overload",
@@ -194,7 +203,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-11-optimal-resilient",
@@ -207,14 +217,15 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 8
     },
     {
       "id": "case-12-spof-single-replica",
       "category": "flawed",
       "schemaValid": true,
-      "score": 95,
-      "passed": true,
+      "score": 75,
+      "passed": false,
       "expectedRules": [
         "REL-004"
       ],
@@ -226,7 +237,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 5
     },
     {
       "id": "case-13-non-idempotent-worker",
@@ -245,7 +257,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 0
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-14-shared-database-coupling",
@@ -264,7 +277,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 8
     },
     {
       "id": "case-15-unmapped-requirement",
@@ -283,7 +297,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 0
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-16-optimal-resilient",
@@ -296,14 +311,15 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 3
+      "severityMismatch": false,
+      "durationMs": 6
     },
     {
       "id": "case-17-spof-single-replica",
       "category": "flawed",
       "schemaValid": true,
-      "score": 95,
-      "passed": true,
+      "score": 75,
+      "passed": false,
       "expectedRules": [
         "REL-004"
       ],
@@ -315,7 +331,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-18-non-idempotent-worker",
@@ -334,7 +351,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 5
     },
     {
       "id": "case-19-shared-database-coupling",
@@ -353,7 +371,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-20-unmapped-requirement",
@@ -372,7 +391,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-21-optimal-resilient",
@@ -385,14 +405,15 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-22-spof-single-replica",
       "category": "flawed",
       "schemaValid": true,
-      "score": 95,
-      "passed": true,
+      "score": 75,
+      "passed": false,
       "expectedRules": [
         "REL-004"
       ],
@@ -404,7 +425,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-23-non-idempotent-worker",
@@ -423,7 +445,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-24-shared-database-coupling",
@@ -442,7 +465,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-25-unmapped-requirement",
@@ -461,7 +485,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 0
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-26-optimal-resilient",
@@ -474,14 +499,15 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 6
     },
     {
       "id": "case-27-spof-single-replica",
       "category": "flawed",
       "schemaValid": true,
-      "score": 95,
-      "passed": true,
+      "score": 75,
+      "passed": false,
       "expectedRules": [
         "REL-004"
       ],
@@ -493,7 +519,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 0
+      "severityMismatch": false,
+      "durationMs": 2
     },
     {
       "id": "case-28-non-idempotent-worker",
@@ -512,7 +539,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-29-shared-database-coupling",
@@ -531,7 +559,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-30-unmapped-requirement",
@@ -550,7 +579,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 0
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-31-optimal-resilient",
@@ -563,14 +593,15 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 5
     },
     {
       "id": "case-32-spof-single-replica",
       "category": "flawed",
       "schemaValid": true,
-      "score": 95,
-      "passed": true,
+      "score": 75,
+      "passed": false,
       "expectedRules": [
         "REL-004"
       ],
@@ -582,7 +613,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-33-non-idempotent-worker",
@@ -601,7 +633,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 5
     },
     {
       "id": "case-34-shared-database-coupling",
@@ -620,7 +653,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 0
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-35-unmapped-requirement",
@@ -639,7 +673,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 2
     },
     {
       "id": "case-36-optimal-resilient",
@@ -652,14 +687,15 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-37-spof-single-replica",
       "category": "flawed",
       "schemaValid": true,
-      "score": 95,
-      "passed": true,
+      "score": 75,
+      "passed": false,
       "expectedRules": [
         "REL-004"
       ],
@@ -671,7 +707,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-38-non-idempotent-worker",
@@ -690,7 +727,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-39-shared-database-coupling",
@@ -709,7 +747,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-40-unmapped-requirement",
@@ -728,7 +767,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 2
     },
     {
       "id": "case-41-optimal-resilient",
@@ -741,14 +781,15 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 2
+      "severityMismatch": false,
+      "durationMs": 4
     },
     {
       "id": "case-42-spof-single-replica",
       "category": "flawed",
       "schemaValid": true,
-      "score": 95,
-      "passed": true,
+      "score": 75,
+      "passed": false,
       "expectedRules": [
         "REL-004"
       ],
@@ -760,7 +801,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 0
+      "severityMismatch": false,
+      "durationMs": 2
     },
     {
       "id": "case-43-non-idempotent-worker",
@@ -779,7 +821,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 2
     },
     {
       "id": "case-44-shared-database-coupling",
@@ -798,7 +841,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-45-unmapped-requirement",
@@ -817,7 +861,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 0
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-46-optimal-resilient",
@@ -830,14 +875,15 @@
       "truePositives": [],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 3
     },
     {
       "id": "case-47-spof-single-replica",
       "category": "flawed",
       "schemaValid": true,
-      "score": 95,
-      "passed": true,
+      "score": 75,
+      "passed": false,
       "expectedRules": [
         "REL-004"
       ],
@@ -849,7 +895,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 2
     },
     {
       "id": "case-48-non-idempotent-worker",
@@ -868,7 +915,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 0
+      "severityMismatch": false,
+      "durationMs": 2
     },
     {
       "id": "case-49-shared-database-coupling",
@@ -887,7 +935,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 2
     },
     {
       "id": "case-50-unmapped-requirement",
@@ -906,7 +955,8 @@
       ],
       "falsePositives": [],
       "falseNegatives": [],
-      "durationMs": 1
+      "severityMismatch": false,
+      "durationMs": 2
     }
   ]
 }

@@ -17,6 +17,11 @@ export interface ScenarioInputDef {
   type: "number" | "integer" | "string" | "boolean";
   required?: boolean;
   default?: unknown;
+  /**
+   * `architecture` reads the value from the alternative workload or a documented alias.
+   * A missing value makes the scenario not applicable. The pack default is not used.
+   */
+  source?: "architecture";
 }
 
 export interface ScenarioAssertion {
@@ -52,6 +57,11 @@ export interface AssertionResult {
   message: string;
 }
 
+export interface ScenarioRunOptions {
+  surgeMultiplier?: number;
+  failureTarget?: string;
+}
+
 export interface ScenarioRunResult {
   scenarioId: string;
   scenarioName: string;
@@ -61,6 +71,7 @@ export interface ScenarioRunResult {
   notApplicableReason?: string;
   computedMetrics: Record<string, number | boolean | string>;
   assertions: AssertionResult[];
+  blastRadiusNodes: string[];
   learning?: ScenarioLearning;
 }
 

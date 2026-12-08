@@ -334,7 +334,14 @@ export const ArchBenchProvider: React.FC<{ children: ReactNode }> = ({ children 
       const res = await fetch("/api/scenarios/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ scenarioPath, surgeMultiplier, failureTarget }),
+        body: JSON.stringify({
+          scenarioPath,
+          surgeMultiplier,
+          failureTarget,
+          yaml: yamlContent,
+          path: selectedSpecPath,
+          alternativeId: activeAltId,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

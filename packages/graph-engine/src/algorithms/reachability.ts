@@ -2,28 +2,26 @@ import { GraphNode, GraphEdge } from "../types.js";
 
 export function getReachableNodes(
   startNodeId: string,
-  edges: GraphEdge[]
+  edges: GraphEdge[],
+  maxHops = Number.POSITIVE_INFINITY
 ): Set<string> {
-  const reachable = new Set<string>();
-  const queue: string[] = [startNodeId];
-  reachable.add(startNodeId);
+  const reachable = new Set<string>([startNodeId]);
+  const queue: Array<{ id: string; depth: number }> = [{ id: startNodeId, depth: 0 }];
 
-  // Build adjacency list
   const adj = new Map<string, string[]>();
   for (const edge of edges) {
-    if (!adj.has(edge.from)) {
-      adj.set(edge.from, []);
-    }
+    if (!adj.has(edge.from)) adj.set(edge.from, []);
     adj.get(edge.from)!.push(edge.to);
   }
 
   while (queue.length > 0) {
     const current = queue.shift()!;
-    const neighbors = adj.get(current) || [];
+    if (current.depth >= maxHops) continue;
+    const neighbors = adj.get(current.id) || [];
     for (const next of neighbors) {
       if (!reachable.has(next)) {
         reachable.add(next);
-        queue.push(next);
+        queue.push({ id: next, depth: current.depth + 1 });
       }
     }
   }

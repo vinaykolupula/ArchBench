@@ -61,8 +61,16 @@ architecture:
           to: video-svc
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c30-svc-db
           from: video-svc
           to: video-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

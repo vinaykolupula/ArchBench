@@ -63,13 +63,25 @@ architecture:
           to: telemetry-gw
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c37-gw-svc
           from: telemetry-gw
           to: telemetry-svc
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c37-svc-db
           from: telemetry-svc
           to: telemetry-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

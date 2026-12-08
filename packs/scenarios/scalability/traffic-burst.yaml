@@ -11,7 +11,7 @@ preconditions:
 inputs:
   baseline_rps:
     type: number
-    default: 2000
+    source: architecture
   surge_multiplier:
     type: number
     default: 10
@@ -20,7 +20,7 @@ inputs:
     default: 300
   buffer_capacity_messages:
     type: number
-    default: 10000000
+    source: architecture
 
 simulation:
   surge_rps: "inputs.baseline_rps * inputs.surge_multiplier"

@@ -60,8 +60,16 @@ architecture:
           to: api-svc
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c04-svc-db
           from: api-svc
           to: url-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

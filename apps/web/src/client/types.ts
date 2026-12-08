@@ -108,9 +108,12 @@ export interface EvaluationSummary {
   requirementCoverage: RequirementCoverageSummary;
 }
 
+export type EvaluationStatus = "passed" | "warning" | "failed";
+
 export interface AlternativeEvaluation {
   alternativeId: string;
   alternativeName: string;
+  status?: EvaluationStatus;
   passed: boolean;
   score: number;
   summary: EvaluationSummary;
@@ -128,7 +131,9 @@ export interface EvaluationPayload {
       evaluatedAt: string;
       profile: string;
     };
+    status?: EvaluationStatus;
     passed: boolean;
+    errors?: string[];
     alternatives: Record<string, AlternativeEvaluation>;
   };
   markdownReport: string;
@@ -143,12 +148,25 @@ export interface ScenarioPack {
   category: string;
 }
 
+export interface SimulationAssertion {
+  id: string;
+  description: string;
+  passed: boolean;
+  severity: "critical" | "error" | "warning" | "info";
+  message: string;
+}
+
 export interface SimulationResult {
-  projectedRps: number;
-  projectedLatencyMs: number;
-  queueDrainTimeSeconds: number;
+  projectedRps: number | null;
+  projectedLatencyMs: number | null;
+  queueDrainTimeSeconds: number | null;
   blastRadiusNodes: string[];
   healthImpact: "nominal" | "warning" | "critical";
+  status?: "pass" | "fail" | "warning" | "not_applicable";
+  scenarioName?: string;
+  notApplicableReason?: string;
+  assertions?: SimulationAssertion[];
+  computedMetrics?: Record<string, number | boolean | string>;
 }
 
 export type ActiveTab =

@@ -59,8 +59,8 @@ export const App: React.FC = () => {
   const [isIntakeOpen, setIsIntakeOpen] = useState<boolean>(false);
 
   const activeAlt = evaluation?.evaluation?.alternatives?.[activeAltId];
-  const score = activeAlt?.score ?? activeAlt?.summary?.score ?? 100;
-  const passed = activeAlt?.passed ?? (score >= 90);
+  const score = activeAlt?.score ?? activeAlt?.summary?.score ?? 0;
+  const status = activeAlt?.status ?? (activeAlt?.passed ? "passed" : "failed");
   const criticalCount = activeAlt?.summary?.criticalCount ?? 0;
 
   const alternatives = evaluation?.evaluation?.alternatives || {};
@@ -146,7 +146,7 @@ export const App: React.FC = () => {
           <button
             onClick={() => setIsIntakeOpen(true)}
             className="flex items-center space-x-1 chrome-button px-2.5 py-1.5 rounded-lg text-xs font-mono font-bold tracking-tight transition-all cursor-pointer shrink-0 whitespace-nowrap"
-            title="Design a new system architecture using requirements intake or iconic presets"
+            title="Design from a requirement brief. Three archetypes are evaluated against that brief."
           >
             <Sparkles className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
             <span className="hidden 2xl:inline whitespace-nowrap">Design System</span>
@@ -286,15 +286,15 @@ export const App: React.FC = () => {
           <div
             onClick={() => setActiveTab("dashboard")}
             className={`cursor-pointer flex items-center space-x-1 px-2 py-1.5 rounded-lg text-xs font-mono font-bold border transition-all shrink-0 whitespace-nowrap ${
-              passed && score >= 90
+              status === "passed"
                 ? "bg-emerald-950/40 text-emerald-300 border-emerald-800/60 hover:bg-emerald-900/40 shadow-sm"
-                : score >= 70
+                : status === "warning"
                 ? "bg-amber-950/40 text-amber-300 border-amber-800/60 hover:bg-amber-900/40"
                 : "bg-red-950/40 text-red-300 border-red-800/60 hover:bg-red-900/40"
             }`}
             title="Architecture Health Score"
           >
-            {passed ? (
+            {status === "passed" ? (
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             ) : (
               <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" />

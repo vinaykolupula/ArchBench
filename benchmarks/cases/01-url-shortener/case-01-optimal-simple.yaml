@@ -71,9 +71,17 @@ architecture:
           protocol: synchronous
           transport: https
           purpose: Shorten and redirect
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c01-app-db
           from: shortener-app
           to: shortener-db
           protocol: synchronous
           transport: tcp
           purpose: Read and write URL records
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

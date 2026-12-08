@@ -73,6 +73,8 @@ architecture:
           messaging:
             overload_policy: alert_and_drop_oldest
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: flag-dlq
           name: FeatureEval DLQ
           type: message_queue
@@ -80,6 +82,8 @@ architecture:
           responsibility: Quarantine queue.
           messaging:
             overload_policy: alert_on_call
+          deployment:
+            replicas: 2
         - id: flag-worker
           name: FeatureEval Worker
           type: background_worker
@@ -96,24 +100,40 @@ architecture:
               max_attempts: 3
               backoff: exponential
               dead_letter_target: flag-dlq
+              jitter: true
       connections:
         - id: c46-user-api
           from: end-user
           to: flag-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c46-api-db
           from: flag-api
           to: flag-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c46-api-queue
           from: flag-api
           to: flag-queue
           protocol: asynchronous
           transport: amqp
+          purpose: Publish via transactional outbox
         - id: c46-queue-worker
           from: flag-queue
           to: flag-worker
           protocol: asynchronous
           transport: amqp
+        - id: edge-flag-worker-to-flag-dlq
+          from: flag-worker
+          to: flag-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

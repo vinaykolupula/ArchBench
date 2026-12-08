@@ -1,0 +1,92 @@
+archbench:
+  spec_version: "0.1"
+  project: held-out-dual-write
+system:
+  context:
+    users:
+      - id: client
+  requirements:
+    - id: REQ-01
+      category: functional
+      priority: must
+      statement: Accept an order.
+architecture:
+  alternatives:
+    - id: main
+      name: Dual write
+      components:
+        - id: api
+          type: service
+          responsibility: Accept orders
+          requirements: [REQ-01]
+          deployment:
+            replicas: 2
+        - id: db
+          type: relational_database
+          responsibility: Store orders
+          deployment:
+            replicas: 2
+          data:
+            ownership: orders
+        - id: bus
+          type: message_queue
+          responsibility: Order events
+          deployment:
+            replicas: 2
+          messaging:
+            delivery_semantics: at_least_once
+            overload_policy: drop_oldest
+        - id: worker
+          type: background_worker
+          responsibility: Project orders
+          deployment:
+            replicas: 2
+          behavior:
+            idempotent: true
+            idempotency_key: order_id
+            retry_policy:
+              max_attempts: 3
+              backoff: exponential
+              jitter: true
+              dead_letter_target: dlq
+        - id: dlq
+          type: message_queue
+          responsibility: Dead letter quarantine
+          deployment:
+            replicas: 2
+          messaging:
+            delivery_semantics: at_least_once
+            overload_policy: alert_on_depth
+      connections:
+        - id: c-user
+          from: client
+          to: api
+          protocol: synchronous
+          timeout_ms: 50
+          retry_policy:
+            max_attempts: 2
+            backoff: fixed
+        - id: c-db
+          from: api
+          to: db
+          protocol: synchronous
+          purpose: write orders
+          timeout_ms: 30
+          retry_policy:
+            max_attempts: 2
+            backoff: exponential
+            jitter: true
+        - id: c-bus
+          from: api
+          to: bus
+          protocol: asynchronous
+          purpose: Publish order events
+        - id: c-worker
+          from: bus
+          to: worker
+          protocol: asynchronous
+        - id: c-dlq
+          from: worker
+          to: dlq
+          protocol: asynchronous
+          purpose: Dead-letter quarantine

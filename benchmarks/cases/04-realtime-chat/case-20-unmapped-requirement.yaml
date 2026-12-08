@@ -61,8 +61,16 @@ architecture:
           to: chat-svc
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c20-svc-db
           from: chat-svc
           to: chat-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

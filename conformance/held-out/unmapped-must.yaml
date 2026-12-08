@@ -1,0 +1,60 @@
+archbench:
+  spec_version: "0.1"
+  project: held-out-unmapped
+system:
+  context:
+    users:
+      - id: client
+  requirements:
+    - id: REQ-01
+      category: functional
+      priority: must
+      statement: Accept an order.
+    - id: REQ-02
+      category: functional
+      priority: must
+      statement: Refund an order.
+architecture:
+  alternatives:
+    - id: main
+      name: Decision only
+      components:
+        - id: api
+          type: service
+          responsibility: Accept orders
+          requirements: [REQ-01]
+          deployment:
+            replicas: 2
+        - id: db
+          type: relational_database
+          responsibility: Store orders
+          deployment:
+            replicas: 2
+          data:
+            ownership: orders
+      connections:
+        - id: c-user
+          from: client
+          to: api
+          protocol: synchronous
+          timeout_ms: 50
+          retry_policy:
+            max_attempts: 2
+            backoff: fixed
+        - id: c-db
+          from: api
+          to: db
+          protocol: synchronous
+          purpose: write orders
+          timeout_ms: 30
+          retry_policy:
+            max_attempts: 2
+            backoff: exponential
+            jitter: true
+      decisions:
+        - id: ADR-1
+          title: Refunds later
+          status: accepted
+          context: REQ-02 is noted only here.
+          choice: Defer the refund path.
+          requirements: [REQ-02]

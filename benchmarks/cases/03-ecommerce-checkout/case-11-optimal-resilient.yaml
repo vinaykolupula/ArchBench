@@ -73,6 +73,8 @@ architecture:
           messaging:
             overload_policy: alert_and_drop_oldest
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: checkout-dlq
           name: Order DLQ
           type: message_queue
@@ -80,6 +82,8 @@ architecture:
           responsibility: Quarantine queue.
           messaging:
             overload_policy: alert_on_call
+          deployment:
+            replicas: 2
         - id: checkout-worker
           name: Order Worker
           type: background_worker
@@ -96,24 +100,40 @@ architecture:
               max_attempts: 3
               backoff: exponential
               dead_letter_target: checkout-dlq
+              jitter: true
       connections:
         - id: c11-user-api
           from: end-user
           to: checkout-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c11-api-db
           from: checkout-api
           to: checkout-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c11-api-queue
           from: checkout-api
           to: checkout-queue
           protocol: asynchronous
           transport: amqp
+          purpose: Publish via transactional outbox
         - id: c11-queue-worker
           from: checkout-queue
           to: checkout-worker
           protocol: asynchronous
           transport: amqp
+        - id: edge-checkout-worker-to-checkout-dlq
+          from: checkout-worker
+          to: checkout-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

@@ -12,6 +12,7 @@ export function exportToMermaid(
 ): string {
   const direction = options.direction ?? "TD";
   const lines: string[] = [];
+  const safeIds = disambiguateIds(Array.from(nodes.keys()));
 
   lines.push(`flowchart ${direction}`);
 
@@ -30,12 +31,13 @@ export function exportToMermaid(
   const formatNode = (node: GraphNode): string => {
     const rawLabel = node.technology ? `${node.name || node.id}\\n[${node.technology}]` : (node.name || node.id);
     const safeLabel = rawLabel.replace(/"/g, "'");
+    const id = safeIds.get(node.id) || sanitizeId(node.id);
 
     if (node.kind === "user") {
-      return `${sanitizeId(node.id)}(["👤 ${safeLabel}"])`;
+      return `${id}(["${safeLabel}"])`;
     }
     if (node.kind === "external_system") {
-      return `${sanitizeId(node.id)}[["🌐 ${safeLabel}"]]`;
+      return `${id}[["${safeLabel}"]]`;
     }
 
     switch (node.componentType) {
@@ -43,21 +45,21 @@ export function exportToMermaid(
       case "document_database":
       case "key_value_store":
       case "search_engine":
-        return `${sanitizeId(node.id)}[("🗄️ ${safeLabel}")]`;
+        return `${id}[("${safeLabel}")]`;
       case "message_queue":
       case "event_stream":
-        return `${sanitizeId(node.id)}> "📨 ${safeLabel}"]`;
+        return `${id}>"${safeLabel}"]`;
       case "cache":
-        return `${sanitizeId(node.id)}[("⚡ ${safeLabel}")]`;
+        return `${id}[("${safeLabel}")]`;
       case "api_gateway":
       case "load_balancer":
-        return `${sanitizeId(node.id)}{{"🚪 ${safeLabel}"}}`;
+        return `${id}{{"${safeLabel}"}}`;
       case "background_worker":
-        return `${sanitizeId(node.id)}["⚙️ ${safeLabel}"]`;
+        return `${id}["${safeLabel}"]`;
       case "object_storage":
-        return `${sanitizeId(node.id)}[("📦 ${safeLabel}")]`;
+        return `${id}[("${safeLabel}")]`;
       default:
-        return `${sanitizeId(node.id)}["📦 ${safeLabel}"]`;
+        return `${id}["${safeLabel}"]`;
     }
   };
 
@@ -92,8 +94,8 @@ export function exportToMermaid(
 
   // Connections (edges)
   for (const edge of edges) {
-    const fromId = sanitizeId(edge.from);
-    const toId = sanitizeId(edge.to);
+    const fromId = safeIds.get(edge.from) || sanitizeId(edge.from);
+    const toId = safeIds.get(edge.to) || sanitizeId(edge.to);
     const label = edge.purpose ? `|"${edge.purpose}"|` : "";
 
     if (edge.protocol === "asynchronous") {
@@ -107,6 +109,19 @@ export function exportToMermaid(
 }
 
 function sanitizeId(id: string): string {
-  return id.replace(/[^a-zA-Z0-9_]/g, "_");
+  const cleaned = id.replace(/[^a-zA-Z0-9_]/g, "_");
+  return /^[0-9]/.test(cleaned) ? `n_${cleaned}` : cleaned;
+}
+
+function disambiguateIds(ids: string[]): Map<string, string> {
+  const counts = new Map<string, number>();
+  const assigned = new Map<string, string>();
+  for (const id of ids) {
+    const base = sanitizeId(id);
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    assigned.set(id, seen === 0 ? base : `${base}_${seen}`);
+  }
+  return assigned;
 }
 

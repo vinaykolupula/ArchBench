@@ -58,12 +58,12 @@
     "archetype": "01-url-shortener",
     "category": "flawed",
     "title": "Synchronous Chain Cascade Shortener",
-    "description": "Triggers STRUC-001 due to 4 synchronous hops.",
+    "description": "Triggers STRUC-001 due to 4 synchronous hops from both the user and the gateway.",
     "expectedFindingRuleIds": [
       "STRUC-001"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "warning": 2
     },
     "relativeFilePath": "benchmarks/cases/01-url-shortener/case-05-sync-chain-cascade.yaml"
   },
@@ -82,12 +82,12 @@
     "archetype": "02-notification-platform",
     "category": "flawed",
     "title": "Synchronous Cascade Notification Platform",
-    "description": "Triggers STRUC-001 (synchronous chain to external provider).",
+    "description": "Triggers STRUC-001 (synchronous chain to external provider from both the user and the gateway).",
     "expectedFindingRuleIds": [
       "STRUC-001"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "warning": 2
     },
     "relativeFilePath": "benchmarks/cases/02-notification-platform/case-07-sync-chain-cascade.yaml"
   },
@@ -154,7 +154,7 @@
       "REL-004"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "critical": 1
     },
     "relativeFilePath": "benchmarks/cases/03-ecommerce-checkout/case-12-spof-single-replica.yaml"
   },
@@ -182,7 +182,7 @@
       "STRUC-002"
     ],
     "expectedFindingSeverities": {
-      "error": 1
+      "warning": 1
     },
     "relativeFilePath": "benchmarks/cases/03-ecommerce-checkout/case-14-shared-database-coupling.yaml"
   },
@@ -220,7 +220,7 @@
       "REL-004"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "critical": 1
     },
     "relativeFilePath": "benchmarks/cases/04-realtime-chat/case-17-spof-single-replica.yaml"
   },
@@ -248,7 +248,7 @@
       "STRUC-002"
     ],
     "expectedFindingSeverities": {
-      "error": 1
+      "warning": 1
     },
     "relativeFilePath": "benchmarks/cases/04-realtime-chat/case-19-shared-database-coupling.yaml"
   },
@@ -286,7 +286,7 @@
       "REL-004"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "critical": 1
     },
     "relativeFilePath": "benchmarks/cases/05-rag-pipeline/case-22-spof-single-replica.yaml"
   },
@@ -314,7 +314,7 @@
       "STRUC-002"
     ],
     "expectedFindingSeverities": {
-      "error": 1
+      "warning": 1
     },
     "relativeFilePath": "benchmarks/cases/05-rag-pipeline/case-24-shared-database-coupling.yaml"
   },
@@ -352,7 +352,7 @@
       "REL-004"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "critical": 1
     },
     "relativeFilePath": "benchmarks/cases/06-video-transcoding/case-27-spof-single-replica.yaml"
   },
@@ -380,7 +380,7 @@
       "STRUC-002"
     ],
     "expectedFindingSeverities": {
-      "error": 1
+      "warning": 1
     },
     "relativeFilePath": "benchmarks/cases/06-video-transcoding/case-29-shared-database-coupling.yaml"
   },
@@ -418,7 +418,7 @@
       "REL-004"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "critical": 1
     },
     "relativeFilePath": "benchmarks/cases/07-payment-ledger/case-32-spof-single-replica.yaml"
   },
@@ -446,7 +446,7 @@
       "STRUC-002"
     ],
     "expectedFindingSeverities": {
-      "error": 1
+      "warning": 1
     },
     "relativeFilePath": "benchmarks/cases/07-payment-ledger/case-34-shared-database-coupling.yaml"
   },
@@ -484,7 +484,7 @@
       "REL-004"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "critical": 1
     },
     "relativeFilePath": "benchmarks/cases/08-iot-telemetry/case-37-spof-single-replica.yaml"
   },
@@ -512,7 +512,7 @@
       "STRUC-002"
     ],
     "expectedFindingSeverities": {
-      "error": 1
+      "warning": 1
     },
     "relativeFilePath": "benchmarks/cases/08-iot-telemetry/case-39-shared-database-coupling.yaml"
   },
@@ -550,7 +550,7 @@
       "REL-004"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "critical": 1
     },
     "relativeFilePath": "benchmarks/cases/09-multitenant-saas/case-42-spof-single-replica.yaml"
   },
@@ -578,7 +578,7 @@
       "STRUC-002"
     ],
     "expectedFindingSeverities": {
-      "error": 1
+      "warning": 1
     },
     "relativeFilePath": "benchmarks/cases/09-multitenant-saas/case-44-shared-database-coupling.yaml"
   },
@@ -616,7 +616,7 @@
       "REL-004"
     ],
     "expectedFindingSeverities": {
-      "warning": 1
+      "critical": 1
     },
     "relativeFilePath": "benchmarks/cases/10-feature-flagging/case-47-spof-single-replica.yaml"
   },
@@ -644,7 +644,7 @@
       "STRUC-002"
     ],
     "expectedFindingSeverities": {
-      "error": 1
+      "warning": 1
     },
     "relativeFilePath": "benchmarks/cases/10-feature-flagging/case-49-shared-database-coupling.yaml"
   },

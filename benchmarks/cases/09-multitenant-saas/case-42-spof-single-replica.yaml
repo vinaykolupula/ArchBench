@@ -63,13 +63,25 @@ architecture:
           to: tenant-gw
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c42-gw-svc
           from: tenant-gw
           to: tenant-svc
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c42-svc-db
           from: tenant-svc
           to: tenant-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

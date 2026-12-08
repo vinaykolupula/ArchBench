@@ -40,6 +40,8 @@ architecture:
           messaging:
             overload_policy: bounded_retention
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: tenant-worker
           name: TenantWorkspace Worker
           type: background_worker
@@ -51,14 +53,36 @@ architecture:
             replicas: 3
           behavior:
             idempotent: false
+            retry_policy:
+              max_attempts: 3
+              backoff: exponential
+              jitter: true
+              dead_letter_target: tenant-worker-dlq
+        - id: tenant-worker-dlq
+          name: TenantWorkspace Worker DLQ
+          type: message_queue
+          technology: DLQ
+          responsibility: Dead letter quarantine for exhausted messages.
+          messaging:
+            overload_policy: alert_on_message
+            delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
       connections:
         - id: c43-user-queue
           from: end-user
           to: tenant-queue
           protocol: asynchronous
           transport: kafka
+          purpose: Publish via transactional outbox
         - id: c43-queue-worker
           from: tenant-queue
           to: tenant-worker
           protocol: asynchronous
           transport: kafka
+        - id: edge-tenant-worker-to-tenant-worker-dlq
+          from: tenant-worker
+          to: tenant-worker-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

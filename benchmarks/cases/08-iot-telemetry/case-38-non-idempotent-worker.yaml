@@ -40,6 +40,8 @@ architecture:
           messaging:
             overload_policy: bounded_retention
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: telemetry-worker
           name: SensorReading Worker
           type: background_worker
@@ -51,14 +53,36 @@ architecture:
             replicas: 3
           behavior:
             idempotent: false
+            retry_policy:
+              max_attempts: 3
+              backoff: exponential
+              jitter: true
+              dead_letter_target: telemetry-worker-dlq
+        - id: telemetry-worker-dlq
+          name: SensorReading Worker DLQ
+          type: message_queue
+          technology: DLQ
+          responsibility: Dead letter quarantine for exhausted messages.
+          messaging:
+            overload_policy: alert_on_message
+            delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
       connections:
         - id: c38-user-queue
           from: end-user
           to: telemetry-queue
           protocol: asynchronous
           transport: kafka
+          purpose: Publish via transactional outbox
         - id: c38-queue-worker
           from: telemetry-queue
           to: telemetry-worker
           protocol: asynchronous
           transport: kafka
+        - id: edge-telemetry-worker-to-telemetry-worker-dlq
+          from: telemetry-worker
+          to: telemetry-worker-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

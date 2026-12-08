@@ -73,6 +73,8 @@ architecture:
           messaging:
             overload_policy: alert_and_drop_oldest
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: tenant-dlq
           name: TenantWorkspace DLQ
           type: message_queue
@@ -80,6 +82,8 @@ architecture:
           responsibility: Quarantine queue.
           messaging:
             overload_policy: alert_on_call
+          deployment:
+            replicas: 2
         - id: tenant-worker
           name: TenantWorkspace Worker
           type: background_worker
@@ -96,24 +100,40 @@ architecture:
               max_attempts: 3
               backoff: exponential
               dead_letter_target: tenant-dlq
+              jitter: true
       connections:
         - id: c41-user-api
           from: end-user
           to: tenant-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c41-api-db
           from: tenant-api
           to: tenant-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c41-api-queue
           from: tenant-api
           to: tenant-queue
           protocol: asynchronous
           transport: amqp
+          purpose: Publish via transactional outbox
         - id: c41-queue-worker
           from: tenant-queue
           to: tenant-worker
           protocol: asynchronous
           transport: amqp
+        - id: edge-tenant-worker-to-tenant-dlq
+          from: tenant-worker
+          to: tenant-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

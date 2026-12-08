@@ -6,6 +6,10 @@ export const atLeastOnceIdempotencyTest: FitnessTest = {
   title: "At-Least-Once Delivery Consumer Idempotency",
   category: "reliability",
   description: "Ensures consumers handling at-least-once message queues enforce idempotency to prevent duplicate side effects.",
+  contract: {
+    severity: "critical when the consumer is not idempotent; warning when the idempotency key is missing",
+    invariant: "A service or worker that consumes an at-least-once queue or stream must set behavior.idempotent. The finding id includes the queue id.",
+  },
   evaluate(context): ArchitectureFinding[] {
     const findings: ArchitectureFinding[] = [];
     const { alternative, graph } = context;
@@ -27,7 +31,7 @@ export const atLeastOnceIdempotencyTest: FitnessTest = {
 
               if (!isIdempotent) {
                 findings.push({
-                  id: `finding-${consumerComp.id}-not-idempotent`,
+                  id: `finding-${consumerComp.id}-not-idempotent-${comp.id}`,
                   testId: "REL-002",
                   category: "reliability",
                   status: "fail",
@@ -50,7 +54,7 @@ export const atLeastOnceIdempotencyTest: FitnessTest = {
                 });
               } else if (!hasKey) {
                 findings.push({
-                  id: `finding-${consumerComp.id}-missing-idempotency-key`,
+                  id: `finding-${consumerComp.id}-missing-idempotency-key-${comp.id}`,
                   testId: "REL-002",
                   category: "reliability",
                   status: "warning",

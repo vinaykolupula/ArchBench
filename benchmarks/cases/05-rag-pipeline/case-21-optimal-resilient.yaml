@@ -73,6 +73,8 @@ architecture:
           messaging:
             overload_policy: alert_and_drop_oldest
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: doc-dlq
           name: Document DLQ
           type: message_queue
@@ -80,6 +82,8 @@ architecture:
           responsibility: Quarantine queue.
           messaging:
             overload_policy: alert_on_call
+          deployment:
+            replicas: 2
         - id: doc-worker
           name: Document Worker
           type: background_worker
@@ -96,24 +100,40 @@ architecture:
               max_attempts: 3
               backoff: exponential
               dead_letter_target: doc-dlq
+              jitter: true
       connections:
         - id: c21-user-api
           from: end-user
           to: doc-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c21-api-db
           from: doc-api
           to: doc-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c21-api-queue
           from: doc-api
           to: doc-queue
           protocol: asynchronous
           transport: amqp
+          purpose: Publish via transactional outbox
         - id: c21-queue-worker
           from: doc-queue
           to: doc-worker
           protocol: asynchronous
           transport: amqp
+        - id: edge-doc-worker-to-doc-dlq
+          from: doc-worker
+          to: doc-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

@@ -61,8 +61,16 @@ architecture:
           to: ledger-svc
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c35-svc-db
           from: ledger-svc
           to: ledger-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

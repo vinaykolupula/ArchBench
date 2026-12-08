@@ -1,0 +1,32 @@
+name: Evaluate ArchSpec
+description: Run archbench evaluate and write a SARIF report.
+inputs:
+  file:
+    description: ArchSpec YAML or JSON path
+    required: true
+  fail-on:
+    description: critical or warning
+    required: false
+    default: critical
+  packs:
+    description: Optional comma-separated fitness packs
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - shell: bash
+      run: pnpm --filter @archbench/cli... run build
+    - shell: bash
+      env:
+        ARCHBENCH_FILE: ${{ inputs.file }}
+        ARCHBENCH_FAIL_ON: ${{ inputs.fail-on }}
+        ARCHBENCH_PACKS: ${{ inputs.packs }}
+      run: |
+        pack_args=""
+        if [ -n "$ARCHBENCH_PACKS" ]; then
+          pack_args="--pack $ARCHBENCH_PACKS"
+        fi
+        pnpm exec archbench evaluate "$ARCHBENCH_FILE" --format sarif --fail-on "$ARCHBENCH_FAIL_ON" $pack_args -o archbench.sarif

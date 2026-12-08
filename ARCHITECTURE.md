@@ -171,10 +171,13 @@ ArchBench replaces arbitrary architectural debates with 10 deterministic, automa
 | **`DATA-001`** | Data | Distributed Dual-Write Inconsistency | Services executing dual-writes across separate state stores must declare a Transactional Outbox or Saga to prevent data drift. |
 
 ### Scoring Algorithm
-$$Score = 100 - (CriticalCount \times 25) - (WarningCount \times 10)$$
-- **Score $\ge$ 90 with 0 Critical Risks:** `PASSED [PRODUCTION READY]`
-- **Score 70-89:** `WARNING [REMEDIATION RECOMMENDED]`
-- **Score < 70 or Critical Risks > 0:** `FAILED [REMEDIATION REQUIRED]`
+$$Score = \mathrm{clamp}\big(100 - (Critical \times 25) - (Error \times 15) - (Warning \times 5) - \mathrm{round}((100 - Coverage\%) \times 0.25),\, 0,\, 100\big)$$
+
+Findings with status `unknown` are counted only in the unknown bucket and do not change the score. Info findings do not change the score. A synchronous cycle is a critical finding. An unknown alternative id or a missing graph is a failed evaluation.
+
+- **Score $\ge$ 90, and zero critical and error findings:** `PASSED [PRODUCTION READY]`
+- **Score 70–89, and zero critical and error findings:** `WARNING [REMEDIATION RECOMMENDED]`
+- **Score $<$ 70, or any critical or error finding (including a synchronous cycle):** `FAILED [REMEDIATION REQUIRED]`
 
 ---
 
@@ -211,7 +214,11 @@ flowchart LR
     F --> G["Studio Canvas<br/>(Interactive Visual Topology Desk)"]
 ```
 
-### Supported Iconic Presets
+### Requirement briefs
+
+These six briefs are requirement and scale targets. Three archetypes are evaluated against each brief. They are not six different component topologies.
+
+### Supported briefs
 1. **Uber Ride Dispatch Platform:** Real-time driver geospatial matching, dynamic surge pricing, and asynchronous payment sagas (20k Peak RPS).
 2. **Figma Collaborative Canvas:** Multi-user collaborative document engine with operational transformation / CRDTs and sub-40ms WebSocket synchronization.
 3. **Robinhood Financial Ledger:** High-frequency trading engine and double-entry bookkeeping ledger with strict serializability and transactional outbox.

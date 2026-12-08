@@ -12,13 +12,13 @@ preconditions:
 inputs:
   arrival_rate_per_sec:
     type: number
-    default: 5000
+    source: architecture
   normal_worker_rate_per_sec:
     type: number
-    default: 6000
+    source: architecture
   degraded_worker_rate_per_sec:
     type: number
-    default: 1500
+    source: architecture
   degradation_duration_seconds:
     type: integer
     default: 600

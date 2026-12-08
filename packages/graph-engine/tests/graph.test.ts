@@ -120,6 +120,12 @@ describe("ArchitectureGraph", () => {
     expect(paths[0].synchronousHops).toBe(2);
   });
 
+  it("stops path expansion after maxHops", () => {
+    const graph = new ArchitectureGraph(sampleAlternative);
+    expect(graph.findPaths("gateway", "database", true, 1)).toHaveLength(0);
+    expect(graph.findPaths("gateway", "database", true, 2)).toHaveLength(1);
+  });
+
   it("should detect single point of failure (articulation point)", () => {
     const graph = new ArchitectureGraph(sampleAlternative);
     const spofs = graph.findSinglePointsOfFailure();

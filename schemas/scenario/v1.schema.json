@@ -41,6 +41,7 @@
         "properties": {
           "type": { "type": "string", "enum": ["number", "integer", "string", "boolean"] },
           "required": { "type": "boolean" },
+          "source": { "type": "string", "enum": ["architecture"] },
           "default": {}
         }
       }

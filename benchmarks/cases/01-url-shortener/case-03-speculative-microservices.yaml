@@ -72,6 +72,8 @@ architecture:
           messaging:
             overload_policy: drop_oldest
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: analytics-svc
           name: Analytics Service
           type: service
@@ -81,6 +83,11 @@ architecture:
             replicas: 2
           behavior:
             idempotent: false
+            retry_policy:
+              max_attempts: 3
+              backoff: exponential
+              jitter: true
+              dead_letter_target: analytics-svc-dlq
         - id: mongo-db
           name: MongoDB Sharded Cluster
           type: document_database
@@ -88,27 +95,55 @@ architecture:
           responsibility: Stores documents.
           data:
             ownership: url-domain
+          deployment:
+            replicas: 2
+        - id: analytics-svc-dlq
+          name: Analytics Service DLQ
+          type: message_queue
+          technology: DLQ
+          responsibility: Dead letter quarantine for exhausted messages.
+          messaging:
+            overload_policy: alert_on_message
+            delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
       connections:
         - id: c03-user-gw
           from: end-user
           to: ingress-gw
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c03-gw-encode
           from: ingress-gw
           to: encode-svc
           protocol: synchronous
           transport: grpc
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c03-encode-persist
           from: encode-svc
           to: persist-svc
           protocol: synchronous
           transport: grpc
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c03-persist-db
           from: persist-svc
           to: mongo-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c03-persist-kafka
           from: persist-svc
           to: kafka-bus
@@ -119,3 +154,9 @@ architecture:
           to: analytics-svc
           protocol: asynchronous
           transport: kafka
+        - id: edge-analytics-svc-to-analytics-svc-dlq
+          from: analytics-svc
+          to: analytics-svc-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

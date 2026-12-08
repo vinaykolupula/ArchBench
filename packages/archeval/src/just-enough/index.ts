@@ -15,7 +15,7 @@ export function analyzeJustEnough(
   graph: ArchitectureGraph
 ): JustEnoughAssessment {
   const complexityVector = calculateComplexityVector(alternative, graph);
-  const componentJustifications = evaluateComponentJustifications(spec, alternative);
+  const componentJustifications = evaluateComponentJustifications(spec, alternative, graph);
   const evolutionTriggers = evaluateEvolutionTriggers(alternative);
 
   let justifiedCount = 0;

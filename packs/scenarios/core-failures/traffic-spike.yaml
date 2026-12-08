@@ -7,7 +7,7 @@ level: analytical
 inputs:
   baseline_peak_rps:
     type: number
-    default: 1000
+    source: architecture
   surge_multiplier:
     type: number
     default: 5

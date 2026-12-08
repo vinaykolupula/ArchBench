@@ -1,0 +1,49 @@
+archbench:
+  spec_version: "0.1"
+  project: held-out-clean
+system:
+  context:
+    users:
+      - id: client
+  requirements:
+    - id: REQ-01
+      category: functional
+      priority: must
+      statement: Accept an order.
+architecture:
+  alternatives:
+    - id: main
+      name: Clean
+      components:
+        - id: api
+          type: service
+          responsibility: Accept orders
+          requirements: [REQ-01]
+          deployment:
+            replicas: 2
+        - id: db
+          type: relational_database
+          responsibility: Store orders
+          deployment:
+            replicas: 2
+          data:
+            ownership: orders
+      connections:
+        - id: c-user
+          from: client
+          to: api
+          protocol: synchronous
+          timeout_ms: 50
+          retry_policy:
+            max_attempts: 2
+            backoff: fixed
+        - id: c-db
+          from: api
+          to: db
+          protocol: synchronous
+          purpose: write orders
+          timeout_ms: 30
+          retry_policy:
+            max_attempts: 2
+            backoff: exponential
+            jitter: true

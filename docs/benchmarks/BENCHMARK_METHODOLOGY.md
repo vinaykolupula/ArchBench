@@ -75,7 +75,7 @@ Each flawed case targets exactly one of the following deterministic fitness rule
 | REL-001 | Reliability | Excessive retry attempts (> 10) without circuit breaker | 1 |
 | REL-002 | Reliability | At-least-once consumer without idempotency | 9 |
 | REL-003 | Reliability | Worker retry policy without dead-letter target | 2 |
-| REL-004 | Reliability | Articulation point (SPOF) with single replica | 8 |
+| REL-004 | Reliability | Single-replica stateful store on the ingress path, or a single-replica articulation point | 8 |
 | DATA-001 | Data Consistency | Dual write to DB and queue without Outbox pattern | 2 |
 
 ---
@@ -117,14 +117,10 @@ $$F_1 = 2 \cdot \frac{\text{Precision} \cdot \text{Recall}}{\text{Precision} + \
 | Metric | Value |
 |:-------|:-----:|
 | Total Cases | 50 |
-| Schema Validation Rate | 100.0% (50/50) |
-| True Positives | 43 |
-| False Positives | 0 |
-| False Negatives | 0 |
-| **Precision** | **100.00%** |
-| **Recall** | **100.00%** |
-| **F1 Score** | **100.00%** |
-| Avg. Evaluation Time | 1.2ms per case |
+| Schema Validation Rate | computed by `pnpm run benchmark` |
+| Precision, recall, F1, latency | computed by `pnpm run benchmark` |
+
+The harness writes `benchmarks/benchmark-run-results.json` and exits non-zero when the schema is invalid, a rule id does not match, or a severity histogram does not match. Do not quote a fixed millisecond figure from this page.
 
 ---
 

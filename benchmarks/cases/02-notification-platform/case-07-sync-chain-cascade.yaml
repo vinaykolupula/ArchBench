@@ -71,23 +71,43 @@ architecture:
           to: notify-gw
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c07-gw-tmpl
           from: notify-gw
           to: template-svc
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c07-tmpl-rules
           from: template-svc
           to: rule-engine
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c07-rules-router
           from: rule-engine
           to: router-svc
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c07-router-sms
           from: router-svc
           to: sms-provider
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

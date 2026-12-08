@@ -78,8 +78,8 @@ function tokenize(expr: string): Token[] {
       continue;
     }
 
-    // Single-character operators: +, -, *, /, %, >, <, !
-    if (["+", "-", "*", "/", "%", ">", "<", "!"].includes(ch)) {
+    // Single-character operators: +, -, *, /, %, ^, >, <, !
+    if (["+", "-", "*", "/", "%", "^", ">", "<", "!"].includes(ch)) {
       tokens.push({ type: "OPERATOR", value: ch });
       i++;
       continue;
@@ -102,6 +102,22 @@ function tokenize(expr: string): Token[] {
   }
 
   return tokens;
+}
+
+const MAX_EXPONENT = 32;
+
+function exponentiate(base: number, exponent: number): number {
+  if (!Number.isFinite(base) || !Number.isFinite(exponent)) {
+    throw new Error("Exponentiation requires finite numbers");
+  }
+  if (Math.abs(exponent) > MAX_EXPONENT) {
+    throw new Error(`Exponent ${exponent} exceeds the bound of ${MAX_EXPONENT}`);
+  }
+  const result = Math.pow(base, exponent);
+  if (!Number.isFinite(result)) {
+    throw new Error("Exponentiation result is not finite");
+  }
+  return result;
 }
 
 class Parser {
@@ -190,9 +206,12 @@ class Parser {
       if (op === "*") left = Number(left) * Number(right);
       else if (op === "/") {
         const denom = Number(right);
-        left = denom === 0 ? 0 : Number(left) / denom;
+        if (denom === 0) throw new Error("Division by zero");
+        left = Number(left) / denom;
       } else if (op === "%") {
-        left = Number(left) % Number(right);
+        const denom = Number(right);
+        if (denom === 0) throw new Error("Modulo by zero");
+        left = Number(left) % denom;
       }
     }
     return left;
@@ -207,7 +226,17 @@ class Parser {
       this.consume();
       return -Number(this.parseUnary());
     }
-    return this.parsePrimary();
+    return this.parseExponent();
+  }
+
+  private parseExponent(): any {
+    const left = this.parsePrimary();
+    if (this.peek()?.type === "OPERATOR" && this.peek()?.value === "^") {
+      this.consume();
+      const right = this.parseUnary();
+      return exponentiate(Number(left), Number(right));
+    }
+    return left;
   }
 
   private parsePrimary(): any {

@@ -10,12 +10,16 @@ describe("Alternative Comparison Engine", () => {
       evaluatedAt: "2026-11-10T12:00:00Z",
       profile: "core-hld-v1",
     },
+    status: "passed",
     passed: true,
+    errors: [],
     alternatives: {
       "modular-monolith": {
         alternativeId: "modular-monolith",
         alternativeName: "Modular Monolith",
+        status: "passed",
         passed: true,
+        score: 100,
         summary: {
           totalFindings: 0,
           criticalCount: 0,
@@ -54,7 +58,9 @@ describe("Alternative Comparison Engine", () => {
       "distributed-services": {
         alternativeId: "distributed-services",
         alternativeName: "Distributed Microservices with Event Streaming",
+        status: "passed",
         passed: true,
+        score: 100,
         summary: {
           totalFindings: 0,
           criticalCount: 0,
@@ -106,6 +112,20 @@ describe("Alternative Comparison Engine", () => {
     expect(deployDim?.advantageAlternativeId).toBe("modular-monolith");
 
     expect(comparison.conditionalRecommendation).toContain("Modular Monolith");
+    expect(comparison.uncertaintyNotes).toHaveLength(0);
+  });
+
+  it("records uncertainty when the lowest-risk alternative still has warnings", () => {
+    const warned = JSON.parse(JSON.stringify(sampleEvaluation)) as EvaluationResult;
+    warned.alternatives["modular-monolith"].summary.warningCount = 2;
+    warned.alternatives["modular-monolith"].status = "warning";
+    warned.alternatives["modular-monolith"].passed = false;
+    warned.alternatives["distributed-services"].summary.warningCount = 4;
+    warned.alternatives["distributed-services"].status = "warning";
+    warned.alternatives["distributed-services"].passed = false;
+    const comparison = compareAlternatives(warned);
+    expect(comparison.conditionalRecommendation).toContain("Modular Monolith");
+    expect(comparison.uncertaintyNotes.some((note) => note.includes("warning"))).toBe(true);
   });
 
   it("should render comparison markdown table", () => {

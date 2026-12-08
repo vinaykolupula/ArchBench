@@ -8,6 +8,7 @@ import YAML from "yaml";
 import {
   loadArchSpecText,
   evaluateLoadedSpecification,
+  runScenario,
   BUILTIN_FITNESS_TESTS,
   CURRICULUM_TRACKS,
   ACADEMY_RANK_TIERS,
@@ -59,6 +60,36 @@ function resolveWithinBase(baseDir: string, targetPath: string): string {
     throw new PathAccessError(`Access denied: path escapes workspace root (${targetPath}).`, 403);
   }
   return candidate;
+}
+
+function parseScenarioDefinition(parsed: unknown): {
+  id: string;
+  version: number;
+  name: string;
+  category: "queue" | "dependency" | "traffic" | "database" | "network" | "security";
+  level: "static" | "analytical" | "simulation";
+  preconditions?: { required_components?: string[]; required_connections?: string[] };
+  inputs?: Record<string, { type: "number" | "integer" | "string" | "boolean"; required?: boolean; default?: unknown }>;
+  simulation?: Record<string, string>;
+  assertions: Array<{ id: string; description: string; condition: string; severity?: "critical" | "error" | "warning" | "info" }>;
+  learning?: { concept: string; explanation: string };
+} | null {
+  if (!parsed || typeof parsed !== "object") return null;
+  const row = parsed as Record<string, unknown>;
+  const categories = ["queue", "dependency", "traffic", "database", "network", "security"];
+  const levels = ["static", "analytical", "simulation"];
+  if (typeof row.id !== "string" || typeof row.name !== "string") return null;
+  if (!categories.includes(String(row.category)) || !levels.includes(String(row.level))) return null;
+  if (!Array.isArray(row.assertions)) return null;
+  return parsed as ReturnType<typeof parseScenarioDefinition>;
+}
+
+function numericMetric(metrics: Record<string, unknown>, keys: string[]): number | null {
+  for (const key of keys) {
+    const value = metrics[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+  }
+  return null;
 }
 
 async function resolveExistingDir(candidates: string[]): Promise<string | null> {
@@ -119,7 +150,17 @@ export async function createServer(options: ServerOptions = {}): Promise<Express
     return realCandidate;
   }
 
-  app.use(cors());
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(null, false);
+      },
+    })
+  );
   app.use(express.json({ limit: "10mb" }));
 
   // 1. Health check
@@ -350,7 +391,10 @@ export async function createServer(options: ServerOptions = {}): Promise<Express
       }
 
       const fileContent = await fs.readFile(realScenarioPath, "utf-8");
-      const scenarioPack = YAML.parse(fileContent);
+      const scenario = parseScenarioDefinition(YAML.parse(fileContent));
+      if (!scenario) {
+        return res.status(400).json({ error: "Scenario file is not a valid scenario definition." });
+      }
 
       // Validate surge multiplier bounds so NaN / negative values cannot corrupt simulation output
       const rawMultiplier = surgeMultiplier === undefined ? 10 : Number(surgeMultiplier);
@@ -359,20 +403,85 @@ export async function createServer(options: ServerOptions = {}): Promise<Express
           error: "surgeMultiplier must be a finite number between 0.1 and 100.",
         });
       }
-      const multiplier = rawMultiplier;
-      const baseRps = 500;
-      const projectedRps = Math.round(baseRps * multiplier);
-      const baselineLatencyMs = 25;
-      const projectedLatencyMs = baselineLatencyMs * (1 + Math.pow(multiplier / 4, 1.8));
+
+      const { yaml, path: specPath, alternativeId } = req.body || {};
+      let rawText = typeof yaml === "string" ? yaml : "";
+      if (!rawText && typeof specPath === "string" && specPath.trim().length > 0) {
+        const fullPath = await resolveSpecReadPath(specPath);
+        rawText = await fs.readFile(fullPath, "utf-8");
+      }
+      if (!rawText) {
+        return res.status(400).json({ error: "Missing yaml content or spec path" });
+      }
+
+      let loaded;
+      try {
+        loaded = loadArchSpecText(rawText);
+      } catch (parseErr: any) {
+        return res.status(400).json({ error: parseErr?.message || "Invalid YAML syntax" });
+      }
+      if (!loaded.validation.valid) {
+        return res.status(400).json({
+          error: loaded.validation.errors[0]?.message || "Specification is not valid.",
+          errors: loaded.validation.errors,
+        });
+      }
+
+      const alternatives = loaded.normalizedSpec.architecture?.alternatives || [];
+      const alternative =
+        typeof alternativeId === "string" && alternativeId.length > 0
+          ? alternatives.find((alt) => alt.id === alternativeId)
+          : alternatives[0];
+      if (!alternative) {
+        return res.status(400).json({
+          error:
+            typeof alternativeId === "string" && alternativeId.length > 0
+              ? `Unknown alternative "${alternativeId}".`
+              : "Specification has no architecture alternative.",
+        });
+      }
+      const graph = loaded.graphs.get(alternative.id);
+      if (!graph) {
+        return res.status(400).json({ error: `No graph for alternative "${alternative.id}".` });
+      }
+
+      const run = runScenario(scenario, loaded.spec, alternative, graph, {
+        surgeMultiplier: rawMultiplier,
+        failureTarget: typeof failureTarget === "string" ? failureTarget : undefined,
+      });
+      const healthImpact =
+        run.status === "fail" ? "critical" : run.status === "pass" ? "nominal" : "warning";
 
       res.json({
-        scenario: scenarioPack,
+        scenario,
+        run,
         simulatedOutput: {
-          projectedRps,
-          projectedLatencyMs: Math.round(projectedLatencyMs),
-          queueDrainTimeSeconds: Math.round(multiplier * 2.5),
-          blastRadiusNodes: typeof failureTarget === "string" && failureTarget ? [failureTarget] : [],
-          healthImpact: multiplier > 12 ? "critical" : multiplier > 5 ? "warning" : "nominal",
+          projectedRps: numericMetric(run.computedMetrics, [
+            "surge_rps",
+            "spiked_arrival_rate",
+            "arrival_rate",
+            "arrival_rate_per_sec",
+            "baseline_rps",
+            "baseline_peak_rps",
+          ]),
+          projectedLatencyMs: numericMetric(run.computedMetrics, [
+            "projected_latency_ms",
+            "latency_p99_ms",
+            "p99_latency_ms",
+          ]),
+          queueDrainTimeSeconds: numericMetric(run.computedMetrics, [
+            "drain_duration_seconds",
+            "drain_time_seconds",
+            "recovery_duration_seconds",
+            "recovery_time_seconds",
+          ]),
+          blastRadiusNodes: run.blastRadiusNodes,
+          healthImpact,
+          status: run.status,
+          scenarioName: run.scenarioName,
+          notApplicableReason: run.notApplicableReason,
+          assertions: run.assertions,
+          computedMetrics: run.computedMetrics,
         },
       });
     } catch (err: any) {
@@ -444,12 +553,12 @@ export async function createServer(options: ServerOptions = {}): Promise<Express
 
   app.post("/api/synthesis/generate", async (req, res) => {
     try {
-      const { brief, aiConfig } = req.body;
+      const { brief } = req.body || {};
       if (!brief || !brief.name || !brief.scaleTargets) {
         res.status(400).json({ error: "Missing required brief fields (name, scaleTargets)." });
         return;
       }
-      const result = await synthesizeAndBenchmarkArchitecture(brief, aiConfig);
+      const result = await synthesizeAndBenchmarkArchitecture(brief);
       res.json(result);
     } catch (err: any) {
       res.status(500).json({ error: err.message || String(err) });
@@ -547,7 +656,7 @@ export async function startServer(options: ServerOptions = {}) {
   const requestedPort = options.port ?? 3000;
 
   return new Promise<{ server: any; url: string }>((resolve, reject) => {
-    const server = app.listen(requestedPort, () => {
+    const server = app.listen(requestedPort, "127.0.0.1", () => {
       const address = server.address();
       const actualPort =
         address && typeof address === "object" ? address.port : requestedPort;

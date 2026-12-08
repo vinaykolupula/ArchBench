@@ -13,7 +13,20 @@ import {
   Sparkles,
   ShieldAlert,
 } from "lucide-react";
-import { SynthesisResult, SynthesizedAlternative } from "@archbench/synthesis";
+import { SynthesisResult, SynthesizedAlternative, SourcedMetric } from "@archbench/synthesis";
+
+function formatSourced(metric: SourcedMetric | undefined, suffix: string) {
+  if (!metric) return "—";
+  const text = suffix === "ms" || suffix === "s"
+    ? `${metric.value}${suffix === "ms" ? " ms" : "s"}`
+    : `${metric.value.toLocaleString()} ${suffix}`;
+  return (
+    <>
+      {text}
+      <span className="ml-1 text-[9px] uppercase text-zinc-500">{metric.metricSource}</span>
+    </>
+  );
+}
 import { useArchBench } from "../../context/ArchBenchContext.js";
 
 interface BenchmarkComparisonMatrixViewProps {
@@ -33,8 +46,7 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
     setActiveTab("canvas");
   };
 
-  const recommendedAlt =
-    alternatives.find((a) => a.id === verdict.recommendedAlternativeId) || alternatives[0];
+  const recommendedAlt = alternatives.find((a) => a.id === verdict.recommendedAlternativeId);
 
   return (
     <div className="flex-1 overflow-y-auto p-6 space-y-6 max-w-7xl mx-auto drafting-dot-grid">
@@ -90,6 +102,11 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
           <p className="text-xs font-mono text-zinc-300 leading-relaxed max-w-4xl">
             {verdict.justification}
           </p>
+          {synthesisResult.aiError && (
+            <p className="text-xs font-mono text-amber-300 leading-relaxed max-w-4xl">
+              AI provider fallback: {synthesisResult.aiError}
+            </p>
+          )}
 
           {/* Trade-offs & Evolution Triggers Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1">
@@ -130,6 +147,7 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
           </div>
 
           <div className="flex items-center gap-3 pt-1">
+            {recommendedAlt && (
             <button
               onClick={() => handleSelectAlternative(recommendedAlt)}
               className="chrome-button-accent flex items-center gap-2 px-5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider rounded-lg shadow-lg cursor-pointer"
@@ -137,6 +155,7 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
               <span>Load Recommended Blueprint into Canvas</span>
               <ArrowRight className="w-4 h-4" />
             </button>
+            )}
           </div>
         </div>
       </div>
@@ -149,7 +168,7 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
             // CANDIDATE ARCHITECTURES SIDE-BY-SIDE EVALUATION
           </h3>
           <span className="text-[10px] font-mono text-zinc-500">
-            3 contrasting archetypes evaluated deterministically via ArchEval & Graph Engine
+            Three archetypes evaluated against this brief
           </span>
         </div>
 
@@ -190,7 +209,7 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
                     <div className="flex items-center gap-2">
                       <div className="flex items-baseline gap-1 font-mono">
                         <span className="text-lg font-bold text-zinc-100">{m.healthScore}</span>
-                        <span className="text-[10px] text-zinc-500">/100</span>
+                        <span className="text-[10px] text-zinc-500">/100 ArchEval</span>
                       </div>
                       <span
                         className={`px-1.5 py-0.5 text-[9px] font-mono font-bold rounded ${
@@ -217,7 +236,7 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
                       <Activity className="w-3.5 h-3.5 text-zinc-400" /> Max Capacity
                     </span>
                     <span className="font-bold text-zinc-200">
-                      {m.maxThroughputRps.toLocaleString()} RPS
+                      {formatSourced(m.maxThroughputRps, "RPS")}
                     </span>
                   </div>
 
@@ -228,14 +247,16 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
                     </span>
                     <span
                       className={`font-bold ${
-                        m.latencySurgeP99Ms <= brief.scaleTargets.p99LatencyMs
+                        m.latencySurgeP99Ms == null
+                          ? "text-zinc-500"
+                          : m.latencySurgeP99Ms.value <= brief.scaleTargets.p99LatencyMs
                           ? "text-emerald-300"
-                          : m.latencySurgeP99Ms <= brief.scaleTargets.p99LatencyMs * 2
+                          : m.latencySurgeP99Ms.value <= brief.scaleTargets.p99LatencyMs * 2
                           ? "text-amber-300"
                           : "text-red-400"
                       }`}
                     >
-                      {m.latencySurgeP99Ms} ms
+                      {formatSourced(m.latencySurgeP99Ms, "ms")}
                     </span>
                   </div>
 
@@ -244,7 +265,7 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
                     <span className="text-zinc-400 flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-zinc-400" /> Burst Drain Time
                     </span>
-                    <span className="text-zinc-200">{m.queueDrainSeconds}s</span>
+                    <span className="text-zinc-200">{formatSourced(m.queueDrainSeconds, "s")}</span>
                   </div>
 
                   {/* Single Points of Failure */}
@@ -258,6 +279,7 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
                       }`}
                     >
                       {m.singlePointsOfFailureCount}
+                      <span className="ml-1 text-[9px] uppercase text-zinc-500">ArchEval</span>
                     </span>
                   </div>
 
@@ -277,7 +299,16 @@ export const BenchmarkComparisonMatrixView: React.FC<BenchmarkComparisonMatrixVi
                       <DollarSign className="w-3.5 h-3.5 text-zinc-400" /> Est. Cloud Spend
                     </span>
                     <span className="font-bold text-zinc-200">
-                      ${m.estimatedMonthlyCostUsd.toLocaleString()} / mo
+                      {m.estimatedMonthlyCostUsd ? (
+                        <>
+                          ${m.estimatedMonthlyCostUsd.value.toLocaleString()} / mo
+                          <span className="ml-1 text-[9px] uppercase text-zinc-500">
+                            {m.estimatedMonthlyCostUsd.metricSource}
+                          </span>
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </span>
                   </div>
 

@@ -23,9 +23,23 @@ const server = new McpServer({
 });
 
 // Helper to load loaded specification from either filePath or raw YAML string
-async function resolveSpecification(filePath?: string, specYaml?: string) {
+async function resolveSpecification(
+  filePath?: string,
+  specYaml?: string,
+  allowOutsideWorkspace = false
+) {
   if (filePath) {
-    const resolved = path.resolve(process.cwd(), filePath);
+    const cwd = path.resolve(process.cwd());
+    const resolved = path.resolve(cwd, filePath);
+    if (!allowOutsideWorkspace) {
+      const realCwd = await fs.realpath(cwd).catch(() => cwd);
+      const realResolved = await fs.realpath(resolved).catch(() => resolved);
+      if (realResolved !== realCwd && !realResolved.startsWith(realCwd + path.sep)) {
+        throw new Error(
+          "filePath must resolve inside the workspace. Pass allowOutsideWorkspace to read outside it."
+        );
+      }
+    }
     return loadArchSpecFile(resolved);
   }
   if (specYaml) {
@@ -41,10 +55,11 @@ server.tool(
   {
     filePath: z.string().optional().describe("Relative or absolute path to the archspec.yaml file on disk."),
     specYaml: z.string().optional().describe("Raw YAML string of the ArchSpec specification."),
+    allowOutsideWorkspace: z.boolean().optional().describe("Allow filePath to resolve outside the workspace."),
   },
-  async ({ filePath, specYaml }) => {
+  async ({ filePath, specYaml, allowOutsideWorkspace }) => {
     try {
-      const loaded = await resolveSpecification(filePath, specYaml);
+      const loaded = await resolveSpecification(filePath, specYaml, allowOutsideWorkspace);
       const { validation, graphs, spec } = loaded;
 
       const graphErrors: Array<{ alternativeId: string; message: string }> = [];
@@ -94,12 +109,13 @@ server.tool(
   "Run the full ArchEval evaluation pipeline, checking deterministic fitness tests, requirement coverage, and JustEnough complexity.",
   {
     filePath: z.string().optional().describe("Path to archspec.yaml file on disk."),
+    allowOutsideWorkspace: z.boolean().optional().describe("Allow filePath to resolve outside the workspace."),
     specYaml: z.string().optional().describe("Raw YAML string of the ArchSpec specification."),
     alternativeId: z.string().optional().describe("Specific architecture alternative ID to evaluate."),
   },
-  async ({ filePath, specYaml, alternativeId }) => {
+  async ({ filePath, specYaml, alternativeId, allowOutsideWorkspace }) => {
     try {
-      const loaded = await resolveSpecification(filePath, specYaml);
+      const loaded = await resolveSpecification(filePath, specYaml, allowOutsideWorkspace);
       const evaluation = evaluateArchitecture(loaded.spec, loaded.normalizedSpec, loaded.graphs, {
         alternativeId,
       });
@@ -126,13 +142,14 @@ server.tool(
   "Query detailed architectural findings and risks filtered by severity or quality category.",
   {
     filePath: z.string().optional().describe("Path to archspec.yaml file on disk."),
+    allowOutsideWorkspace: z.boolean().optional().describe("Allow filePath to resolve outside the workspace."),
     specYaml: z.string().optional().describe("Raw YAML string of the ArchSpec specification."),
     severity: z.enum(["critical", "error", "warning", "info"]).optional().describe("Filter findings by severity."),
     category: z.string().optional().describe("Filter findings by category (e.g. reliability, data_consistency, scalability)."),
   },
-  async ({ filePath, specYaml, severity, category }) => {
+  async ({ filePath, specYaml, severity, category, allowOutsideWorkspace }) => {
     try {
-      const loaded = await resolveSpecification(filePath, specYaml);
+      const loaded = await resolveSpecification(filePath, specYaml, allowOutsideWorkspace);
       const evaluation = evaluateArchitecture(loaded.spec, loaded.normalizedSpec, loaded.graphs);
 
       const allFindings: any[] = [];
@@ -169,12 +186,13 @@ server.tool(
   "Challenge an architecture specification against declarative failure scenarios (queue lag, provider outages, traffic spikes).",
   {
     filePath: z.string().describe("Path to archspec.yaml file on disk."),
+    allowOutsideWorkspace: z.boolean().optional().describe("Allow filePath to resolve outside the workspace."),
     pack: z.string().optional().default("core-failures").describe("Scenario pack name (default: core-failures)."),
     alternativeId: z.string().optional().describe("Target architecture alternative ID."),
   },
-  async ({ filePath, pack, alternativeId }) => {
+  async ({ filePath, pack, alternativeId, allowOutsideWorkspace }) => {
     try {
-      const loaded = await resolveSpecification(filePath);
+      const loaded = await resolveSpecification(filePath, undefined, allowOutsideWorkspace);
       const targetAltId = alternativeId || loaded.spec.architecture.alternatives[0]?.id;
       const graph = loaded.graphs.get(targetAltId);
       const alt = loaded.spec.architecture.alternatives.find((a) => a.id === targetAltId);
@@ -245,10 +263,11 @@ server.tool(
   "Compare multiple architecture candidate alternatives side-by-side across coverage, complexity, and failure modes.",
   {
     filePath: z.string().describe("Path to archspec.yaml file containing multiple alternatives."),
+    allowOutsideWorkspace: z.boolean().optional().describe("Allow filePath to resolve outside the workspace."),
   },
-  async ({ filePath }) => {
+  async ({ filePath, allowOutsideWorkspace }) => {
     try {
-      const loaded = await resolveSpecification(filePath);
+      const loaded = await resolveSpecification(filePath, undefined, allowOutsideWorkspace);
       const evaluation = evaluateArchitecture(loaded.spec, loaded.normalizedSpec, loaded.graphs);
       const comparison = compareAlternatives(evaluation);
 
@@ -297,11 +316,12 @@ server.tool(
   "Retrieve the full parsed ArchSpec specification including requirements, components, connections, and decisions.",
   {
     filePath: z.string().optional().describe("Path to archspec.yaml file on disk."),
+    allowOutsideWorkspace: z.boolean().optional().describe("Allow filePath to resolve outside the workspace."),
     specYaml: z.string().optional().describe("Raw YAML string of the ArchSpec specification."),
   },
-  async ({ filePath, specYaml }) => {
+  async ({ filePath, specYaml, allowOutsideWorkspace }) => {
     try {
-      const loaded = await resolveSpecification(filePath, specYaml);
+      const loaded = await resolveSpecification(filePath, specYaml, allowOutsideWorkspace);
       return {
         content: [
           {

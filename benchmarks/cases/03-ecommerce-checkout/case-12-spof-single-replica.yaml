@@ -63,13 +63,25 @@ architecture:
           to: checkout-gw
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c12-gw-svc
           from: checkout-gw
           to: checkout-svc
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c12-svc-db
           from: checkout-svc
           to: checkout-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

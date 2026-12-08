@@ -15,7 +15,7 @@ AI coding assistants have made it trivially fast to generate application scaffol
 - **Premature Microservices:** Decomposing systems before independent scaling, fault isolation, or team ownership demands it.
 - **Speculative Streaming:** Introducing Kafka where a managed queue or database job queue would suffice.
 - **Unjustified In-Memory Caches:** Adding Redis clusters without defining invalidation policies, staleness bounds, or cold-start fallback behaviors.
-- **Single Points of Failure:** Omitting redundancy for topological articulation points.
+- **Single Points of Failure:** A stateful store on the ingress path with one replica, or a compute node that is an articulation point of that path with one replica.
 - **Data Desynchronization:** Dual writing to databases and brokers without transactional outbox guarantees.
 
 ArchBench addresses this gap by treating software architecture as something that must be **modeled, reasoned about, tested, and empirically challenged** before production does.

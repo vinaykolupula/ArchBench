@@ -25,8 +25,8 @@ export const HealthDashboard: React.FC = () => {
     );
   }
 
-  const score = activeAlt.score ?? activeAlt.summary?.score ?? 100;
-  const passed = activeAlt.passed ?? (score >= 90);
+  const score = activeAlt.score ?? activeAlt.summary?.score ?? 0;
+  const status = activeAlt.status ?? (activeAlt.passed ? "passed" : "failed");
   const { totalFindings, criticalCount, errorCount = 0, warningCount, requirementCoverage } = activeAlt.summary;
   const criticalAndErrorCount = criticalCount + errorCount;
   const coveragePct = requirementCoverage?.percentage ?? 100;
@@ -91,18 +91,24 @@ export const HealthDashboard: React.FC = () => {
               <div className="flex items-center space-x-2">
                 <span
                   className={`inline-flex items-center px-2.5 py-0.5 rounded text-[10px] font-mono font-bold tracking-wider uppercase border ${
-                    passed
+                    status === "passed"
                       ? "bg-emerald-950/60 text-emerald-300 border-emerald-800"
+                      : status === "warning"
+                      ? "bg-amber-950/60 text-amber-300 border-amber-800"
                       : "bg-red-950/60 text-red-300 border-red-800"
                   }`}
                 >
-                  {passed ? (
+                  {status === "passed" ? (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5 mr-1 text-emerald-400" /> [PRODUCTION READY]
                     </>
+                  ) : status === "warning" ? (
+                    <>
+                      <AlertTriangle className="w-3.5 h-3.5 mr-1 text-amber-400" /> [REMEDIATION RECOMMENDED]
+                    </>
                   ) : (
                     <>
-                      <AlertTriangle className="w-3.5 h-3.5 mr-1 text-red-400" /> [REMEDIATION REQUIRED]
+                      <XCircle className="w-3.5 h-3.5 mr-1 text-red-400" /> [REMEDIATION REQUIRED]
                     </>
                   )}
                 </span>

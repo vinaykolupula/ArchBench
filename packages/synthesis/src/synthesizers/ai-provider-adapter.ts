@@ -55,12 +55,51 @@ Each alternative must declare:
 
 Output ONLY pure, valid YAML matching the ArchSpec v0.1 schema. Do not enclose in markdown backticks or conversational filler.`;
 
+const AI_TIMEOUT_MS = 20_000;
+
+function scrubPrompt(text: string): string {
+  return text
+    .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, "[REDACTED]")
+    .replace(/\bAKIA[0-9A-Z]+\b/g, "[REDACTED]")
+    .replace(/(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/\S+/gi, "[REDACTED]")
+    .replace(/(?:^|[\s"'`])(?:\/[A-Za-z0-9._-]+){2,}/g, " [REDACTED_PATH]")
+    .replace(/\b[A-Za-z]:\\[^\s"'`]+/g, "[REDACTED_PATH]");
+}
+
+function ollamaHostAllowed(baseUrl: string): boolean {
+  let hostname = "";
+  try {
+    hostname = new URL(baseUrl).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1") return true;
+  const configured = process.env.OLLAMA_HOST;
+  if (!configured) return false;
+  try {
+    return new URL(configured).hostname.toLowerCase() === hostname;
+  } catch {
+    return configured.toLowerCase().includes(hostname);
+  }
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function synthesizeWithAIOrFallback(
   brief: SystemDesignBrief,
   customConfig?: AIProviderConfig
 ): Promise<{
   source: "ai" | "heuristic";
   provider?: string;
+  aiError?: string;
   normalized: any;
   alternatives: any[];
   rawYaml?: string;
@@ -78,7 +117,7 @@ export async function synthesizeWithAIOrFallback(
   }
 
   try {
-    const userPrompt = `System Design Brief:
+    const userPrompt = scrubPrompt(`System Design Brief:
 Name: ${brief.name}
 Description: ${brief.description}
 Domain: ${brief.domain}
@@ -94,27 +133,31 @@ Constraints:
   Preferred Languages: ${brief.constraints.preferredLanguages?.join(", ") || "Go, TypeScript"}
   Cloud: ${brief.constraints.cloudProvider || "agnostic"}
 
-Synthesize 3 contrasting alternatives formatted in ArchSpec v0.1 YAML.`;
+Synthesize 3 contrasting alternatives formatted in ArchSpec v0.1 YAML.`);
 
     let generatedText = "";
 
     if (config.provider === "gemini") {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.model || "gemini-1.5-pro-latest"}:generateContent?key=${config.apiKey}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: `${SYSTEM_PROMPT}\n\n${userPrompt}` }] }],
-          generationConfig: { temperature: 0.2 },
-        }),
-      });
-      if (res.ok) {
-        const json: any = await res.json();
-        generatedText = json.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      }
+      const model = encodeURIComponent(config.model || "gemini-1.5-pro-latest");
+      const res = await fetchWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": config.apiKey || "",
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `${SYSTEM_PROMPT}\n\n${userPrompt}` }] }],
+            generationConfig: { temperature: 0.2 },
+          }),
+        }
+      );
+      if (!res.ok) throw new Error(`Gemini request failed (${res.status})`);
+      const json: any = await res.json();
+      generatedText = json.candidates?.[0]?.content?.parts?.[0]?.text || "";
     } else if (config.provider === "openai") {
-      const url = "https://api.openai.com/v1/chat/completions";
-      const res = await fetch(url, {
+      const res = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -129,10 +172,49 @@ Synthesize 3 contrasting alternatives formatted in ArchSpec v0.1 YAML.`;
           temperature: 0.2,
         }),
       });
-      if (res.ok) {
-        const json: any = await res.json();
-        generatedText = json.choices?.[0]?.message?.content || "";
+      if (!res.ok) throw new Error(`OpenAI request failed (${res.status})`);
+      const json: any = await res.json();
+      generatedText = json.choices?.[0]?.message?.content || "";
+    } else if (config.provider === "anthropic") {
+      const res = await fetchWithTimeout("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": config.apiKey || "",
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: config.model || "claude-3-5-sonnet-20241022",
+          max_tokens: 4096,
+          system: SYSTEM_PROMPT,
+          messages: [{ role: "user", content: userPrompt }],
+        }),
+      });
+      if (!res.ok) throw new Error(`Anthropic request failed (${res.status})`);
+      const json: any = await res.json();
+      generatedText = (json.content || [])
+        .map((part: { text?: string }) => part.text || "")
+        .join("");
+    } else if (config.provider === "ollama") {
+      const baseUrl = (config.baseUrl || process.env.OLLAMA_HOST || "").replace(/\/$/, "");
+      if (!ollamaHostAllowed(baseUrl)) {
+        throw new Error("Ollama host must be loopback or the configured OLLAMA_HOST.");
       }
+      const res = await fetchWithTimeout(`${baseUrl}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: config.model || "llama3.1",
+          stream: false,
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT },
+            { role: "user", content: userPrompt },
+          ],
+        }),
+      });
+      if (!res.ok) throw new Error(`Ollama request failed (${res.status})`);
+      const json: any = await res.json();
+      generatedText = json.message?.content || "";
     }
 
     // Strip markdown code fences if present
@@ -160,13 +242,21 @@ Synthesize 3 contrasting alternatives formatted in ArchSpec v0.1 YAML.`;
       }
     }
   } catch (err) {
-    // Log softly and gracefully fall back to heuristic synthesis
-    console.warn("AI synthesis encountered error, falling back to deterministic heuristic:", err);
+    const heuristic = synthesizeHeuristicAlternatives(brief);
+    return {
+      source: "heuristic",
+      provider: config?.provider,
+      aiError: err instanceof Error ? err.message : String(err),
+      normalized: heuristic.normalized,
+      alternatives: heuristic.alternatives,
+    };
   }
 
   const heuristic = synthesizeHeuristicAlternatives(brief);
   return {
     source: "heuristic",
+    provider: config?.provider,
+    aiError: "The provider returned no schema-valid architecture.",
     normalized: heuristic.normalized,
     alternatives: heuristic.alternatives,
   };

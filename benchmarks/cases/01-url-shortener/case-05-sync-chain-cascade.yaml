@@ -77,23 +77,43 @@ architecture:
           to: api-gw
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c05-gw-auth
           from: api-gw
           to: auth-proxy
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c05-auth-router
           from: auth-proxy
           to: router-svc
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c05-router-core
           from: router-svc
           to: shortener-core
           protocol: synchronous
           transport: grpc
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c05-core-store
           from: shortener-core
           to: sql-store
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

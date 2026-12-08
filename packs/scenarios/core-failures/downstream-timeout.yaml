@@ -12,13 +12,13 @@ preconditions:
 inputs:
   arrival_rate_per_sec:
     type: number
-    default: 5000
+    source: architecture
   outage_duration_seconds:
     type: integer
     default: 900
   worker_processing_rate_after_outage:
     type: number
-    default: 8000
+    source: architecture
 
 simulation:
   total_outage_backlog: "inputs.arrival_rate_per_sec * inputs.outage_duration_seconds"

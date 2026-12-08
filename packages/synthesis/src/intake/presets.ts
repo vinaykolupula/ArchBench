@@ -1,5 +1,6 @@
 import { SystemDesignPreset } from "../types.js";
 
+// Requirement briefs. The studio evaluates three archetypes against each brief.
 export const SYSTEM_DESIGN_PRESETS: SystemDesignPreset[] = [
   {
     id: "uber-ride-dispatch",

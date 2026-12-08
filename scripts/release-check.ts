@@ -12,19 +12,19 @@ interface GateResult {
 }
 
 async function validateSchemas(rootDir: string): Promise<boolean> {
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  (addFormats as any)(ajv);
   const schemaFiles = [
     "schemas/archspec/v0.1.schema.json",
+    "schemas/archspec/v1.schema.json",
     "schemas/scenario/v1.schema.json",
     "schemas/report/v1.schema.json",
   ];
 
   for (const relPath of schemaFiles) {
+    const ajv = new Ajv2020({ allErrors: true, strict: false });
+    (addFormats as any)(ajv);
     const fullPath = path.join(rootDir, relPath);
     const content = await fs.readFile(fullPath, "utf-8");
-    const json = JSON.parse(content);
-    ajv.compile(json);
+    ajv.compile(JSON.parse(content));
   }
   return true;
 }
@@ -43,6 +43,8 @@ async function main() {
     const start = Date.now();
     try {
       await validateSchemas(rootDir);
+      execSync("pnpm exec tsx scripts/check-schema-sync.ts", { cwd: rootDir, stdio: "pipe" });
+      execSync("pnpm exec tsx scripts/check-fitness-catalog.ts", { cwd: rootDir, stdio: "pipe" });
       gates.push({
         gate: "1. JSON Schema Compile & Validation (Draft 2020-12)",
         durationMs: Date.now() - start,
@@ -109,6 +111,7 @@ async function main() {
     try {
       console.log("Running Gate 4: Golden Reference Examples Validation...");
       execSync("pnpm tsx scripts/validate-examples.ts", { cwd: rootDir, stdio: "pipe" });
+      execSync("pnpm tsx scripts/run-conformance.ts", { cwd: rootDir, stdio: "pipe" });
       gates.push({
         gate: "4. Golden Reference Examples Validation (5 architectures)",
         durationMs: Date.now() - start,
@@ -132,14 +135,14 @@ async function main() {
       console.log("Running Gate 5: 50-Case Benchmark Suite...");
       execSync("pnpm run benchmark", { cwd: rootDir, stdio: "pipe" });
       gates.push({
-        gate: "5. Empirical Benchmark Harness (50 cases, 100% Precision/Recall/F1)",
+        gate: "5. Empirical Benchmark Harness (50 cases, rule ids and severities)",
         durationMs: Date.now() - start,
         passed: true,
       });
     } catch (err: any) {
       allPassed = false;
       gates.push({
-        gate: "5. Empirical Benchmark Harness (50 cases, 100% Precision/Recall/F1)",
+        gate: "5. Empirical Benchmark Harness (50 cases, rule ids and severities)",
         durationMs: Date.now() - start,
         passed: false,
         details: err.stdout?.toString() || err.message,

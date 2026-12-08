@@ -35,6 +35,7 @@ export type RequirementCategory =
   | "durability"
   | "consistency"
   | "security"
+  | "privacy"
   | "compliance"
   | "cost"
   | "operability"
@@ -127,6 +128,7 @@ export type BackoffType = "fixed" | "exponential" | "linear";
 export interface RetryPolicy {
   max_attempts: number;
   backoff: BackoffType;
+  jitter?: boolean;
   dead_letter_target?: string;
 }
 
@@ -147,6 +149,12 @@ export interface ArchitectureComponent {
   data?: DataConfig;
   messaging?: MessagingConfig;
   behavior?: BehaviorConfig;
+  security?: {
+    secret_references?: Array<{
+      ref: string;
+      vault_provider?: string;
+    }>;
+  };
 }
 
 export type ProtocolType = "synchronous" | "asynchronous";
@@ -162,6 +170,7 @@ export interface ArchitectureConnection {
   retry_policy?: {
     max_attempts: number;
     backoff: BackoffType;
+    jitter?: boolean;
   };
 }
 

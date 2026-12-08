@@ -183,7 +183,7 @@ export const SystemDesignIntakeModal: React.FC<SystemDesignIntakeModalProps> = (
                 </span>
               </div>
               <p className="text-[11px] font-mono text-zinc-400 mt-0.5">
-                Input system specifications and scale SLAs to synthesize & benchmark 3 contrasting candidate architectures.
+                Three archetypes are evaluated against this requirement brief.
               </p>
             </div>
           </div>
@@ -208,9 +208,9 @@ export const SystemDesignIntakeModal: React.FC<SystemDesignIntakeModalProps> = (
             <div className="flex items-center justify-between mb-2">
               <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-zinc-300" />
-                // SELECT ICONIC BLUEPRINT TEMPLATE
+                // SELECT A REQUIREMENT BRIEF
               </label>
-              <span className="text-[10px] font-mono text-zinc-500">Pick template to calibrate targets</span>
+              <span className="text-[10px] font-mono text-zinc-500">Three archetypes are evaluated against this brief</span>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
               {presets.map((p) => {

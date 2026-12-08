@@ -40,6 +40,8 @@ architecture:
           messaging:
             overload_policy: cloudwatch_alarm
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: notify-worker
           name: Notification Worker
           type: background_worker
@@ -55,12 +57,14 @@ architecture:
             retry_policy:
               max_attempts: 5
               backoff: exponential
+              jitter: true
       connections:
         - id: c09-user-queue
           from: end-user
           to: notify-queue
           protocol: asynchronous
           transport: sqs
+          purpose: Publish via transactional outbox
         - id: c09-queue-worker
           from: notify-queue
           to: notify-worker

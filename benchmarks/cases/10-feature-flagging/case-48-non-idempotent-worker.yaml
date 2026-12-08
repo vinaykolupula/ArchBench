@@ -40,6 +40,8 @@ architecture:
           messaging:
             overload_policy: bounded_retention
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: flag-worker
           name: FeatureEval Worker
           type: background_worker
@@ -51,14 +53,36 @@ architecture:
             replicas: 3
           behavior:
             idempotent: false
+            retry_policy:
+              max_attempts: 3
+              backoff: exponential
+              jitter: true
+              dead_letter_target: flag-worker-dlq
+        - id: flag-worker-dlq
+          name: FeatureEval Worker DLQ
+          type: message_queue
+          technology: DLQ
+          responsibility: Dead letter quarantine for exhausted messages.
+          messaging:
+            overload_policy: alert_on_message
+            delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
       connections:
         - id: c48-user-queue
           from: end-user
           to: flag-queue
           protocol: asynchronous
           transport: kafka
+          purpose: Publish via transactional outbox
         - id: c48-queue-worker
           from: flag-queue
           to: flag-worker
           protocol: asynchronous
           transport: kafka
+        - id: edge-flag-worker-to-flag-worker-dlq
+          from: flag-worker
+          to: flag-worker-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

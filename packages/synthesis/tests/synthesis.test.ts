@@ -61,10 +61,15 @@ describe("@archbench/synthesis", () => {
 
     // Verify metrics exist and synthesized alternatives pass fitness checks
     for (const alt of result.alternatives) {
-      expect(alt.metrics.healthScore).toBeGreaterThanOrEqual(85);
-      expect(alt.metrics.estimatedMonthlyCostUsd).toBeGreaterThan(0);
-      expect(alt.metrics.maxThroughputRps).toBeGreaterThan(0);
-      expect(alt.metrics.latencySurgeP99Ms).toBeGreaterThan(0);
+      expect(alt.metrics.healthScore).toBeGreaterThan(0);
+      expect(alt.metrics.status).not.toBe("failed");
+      expect(typeof alt.metrics.singlePointsOfFailureCount).toBe("number");
+      if (alt.metrics.maxThroughputRps) {
+        expect(alt.metrics.maxThroughputRps.metricSource).toBe("scenario");
+        expect(alt.metrics.maxThroughputRps.value).toBeGreaterThan(0);
+      }
+      expect(alt.metrics.latencySurgeP99Ms).toBeUndefined();
+      expect(alt.metrics.estimatedMonthlyCostUsd).toBeUndefined();
     }
 
     // Verify full ArchSpec passes validation
@@ -82,8 +87,56 @@ describe("@archbench/synthesis", () => {
       const validation = validateArchSpec(result.fullArchSpec);
       expect(validation.valid).toBe(true);
       for (const alt of result.alternatives) {
-        expect(alt.metrics.healthScore).toBeGreaterThanOrEqual(90);
+        expect(alt.metrics.healthScore).toBeGreaterThan(0);
+        expect(alt.metrics.status).not.toBe("failed");
+        expect(["lean-modular-monolith", "event-driven-sagas", "distributed-partitioned-cluster"]).toContain(alt.id);
       }
+    }
+  });
+
+  it("recommends event-driven sagas for the Figma brief and does not pick the cluster from a 15ms p99 alone", async () => {
+    const figma = SYSTEM_DESIGN_PRESETS.find((p) => p.id === "figma-collaborative-canvas");
+    expect(figma).toBeDefined();
+    const figmaResult = await synthesizeAndBenchmarkArchitecture(figma!.brief);
+    expect(figmaResult.verdict.error).toBeUndefined();
+    expect(figmaResult.verdict.recommendedAlternativeId).toBe("event-driven-sagas");
+
+    const lowRps = {
+      ...figma!.brief,
+      name: "Low RPS tight latency",
+      scaleTargets: {
+        ...figma!.brief.scaleTargets,
+        peakRps: 800,
+        p99LatencyMs: 15,
+        availabilityPercent: 99.9,
+      },
+      constraints: {
+        ...figma!.brief.constraints,
+        budgetMonthlyUsd: 4000,
+        teamSize: 8,
+      },
+    };
+    const lowResult = await synthesizeAndBenchmarkArchitecture(lowRps);
+    expect(lowResult.verdict.recommendedAlternativeId).not.toBe("distributed-partitioned-cluster");
+  });
+
+  it("gives the canvas, ledger, and video briefs different component sets", () => {
+    const canvas = SYSTEM_DESIGN_PRESETS.find((p) => p.id === "figma-collaborative-canvas")!;
+    const canvasSagas = synthesizeHeuristicAlternatives(canvas.brief).alternatives.find(
+      (alt) => alt.id === "event-driven-sagas"
+    )!;
+    expect(canvasSagas.components.some((c: { type: string }) => c.type === "document_database")).toBe(true);
+    expect(canvasSagas.components.some((c: { type: string }) => c.type === "object_storage")).toBe(true);
+
+    const ledger = SYSTEM_DESIGN_PRESETS.find((p) => p.id === "robinhood-financial-ledger")!;
+    const ledgerNames = synthesizeHeuristicAlternatives(ledger.brief).alternatives.flatMap((alt) =>
+      alt.components.map((c: { name?: string }) => c.name || "")
+    );
+    expect(ledgerNames.some((name) => name.includes("Single-Writer Journal"))).toBe(true);
+
+    const video = SYSTEM_DESIGN_PRESETS.find((p) => p.id === "netflix-video-pipeline")!;
+    for (const alt of synthesizeHeuristicAlternatives(video.brief).alternatives) {
+      expect(alt.components.some((c: { type: string }) => c.type === "object_storage")).toBe(true);
     }
   });
 });

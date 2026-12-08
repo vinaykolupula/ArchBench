@@ -6,13 +6,23 @@ export const synchronousCallDepthTest: FitnessTest = {
   title: "Deep Synchronous Dependency Chain",
   category: "structure",
   description: "Detects synchronous request chains that exceed recommended depth, causing latency and availability coupling.",
+  contract: {
+    severity: "warning",
+    invariant: "A synchronous path from a user or API gateway to a datastore, cache, key-value store, or external system must not exceed 3 hops.",
+  },
   evaluate(context): ArchitectureFinding[] {
     const findings: ArchitectureFinding[] = [];
     const { graph } = context;
 
     // Find all external ingress nodes or user nodes
     const entryNodes = graph.getAllNodes().filter((n) => n.kind === "user" || n.componentType === "api_gateway");
-    const sinkNodes = graph.getAllNodes().filter((n) => n.componentType?.includes("database") || n.kind === "external_system");
+    const sinkNodes = graph.getAllNodes().filter(
+      (n) =>
+        n.componentType?.includes("database") ||
+        n.componentType === "cache" ||
+        n.componentType === "key_value_store" ||
+        n.kind === "external_system"
+    );
 
     const maxAllowedDepth = 3;
 

@@ -73,6 +73,8 @@ architecture:
           messaging:
             overload_policy: alert_and_drop_oldest
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: video-dlq
           name: VideoJob DLQ
           type: message_queue
@@ -80,6 +82,8 @@ architecture:
           responsibility: Quarantine queue.
           messaging:
             overload_policy: alert_on_call
+          deployment:
+            replicas: 2
         - id: video-worker
           name: VideoJob Worker
           type: background_worker
@@ -96,24 +100,40 @@ architecture:
               max_attempts: 3
               backoff: exponential
               dead_letter_target: video-dlq
+              jitter: true
       connections:
         - id: c26-user-api
           from: end-user
           to: video-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c26-api-db
           from: video-api
           to: video-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c26-api-queue
           from: video-api
           to: video-queue
           protocol: asynchronous
           transport: amqp
+          purpose: Publish via transactional outbox
         - id: c26-queue-worker
           from: video-queue
           to: video-worker
           protocol: asynchronous
           transport: amqp
+        - id: edge-video-worker-to-video-dlq
+          from: video-worker
+          to: video-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

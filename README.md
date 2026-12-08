@@ -116,6 +116,8 @@ Automated quality rules executed in parallel with zero flakiness:
 - `REL-004`: Critical path single points of failure (replicas <= 1)
 - `DATA-001`: Dual-write distributed state inconsistency hazards (Transactional Outbox check)
 
+Health score is `clamp(100 - 25×critical - 15×error - 5×warning - round((100 - coverage%) × 0.25), 0, 100)`. The verdict is `passed` at 90 or above with no critical or error findings, `warning` from 70 through 89, and `failed` below 70 or when any critical or error finding is present. Synchronous cycles are critical findings.
+
 ### 4. JustEnough Architecture & Parsimony (`@archbench/archeval`)
 Measures an empirical architectural complexity vector:
 - Component-to-requirement traceability matrix
@@ -128,9 +130,9 @@ Simulates declarative failure scenarios without running production code:
 - Built-in failure packs: `queue-consumer-lag`, `downstream-timeout`, `traffic-spike`.
 
 ### 6. Dynamic System Design Intake & Synthesis (`@archbench/synthesis`)
-- **Iconic Blueprints:** Real-Time Ride Dispatch (Uber), Collaborative Canvas (Figma), High-Frequency Financial Ledger (Robinhood), Video Transcoding (Netflix), IoT Telemetry Ingestion, and Enterprise RAG Vector Search.
+- **Requirement briefs:** Real-Time Ride Dispatch, Collaborative Canvas, Financial Ledger, Video Transcoding, IoT Telemetry, and Enterprise RAG. Each brief is a set of requirements and scale targets. Three archetypes are evaluated against that brief.
 - **Dual-Mode Synthesis:** Intelligent offline heuristic synthesizer adhering to **ADR-010 Zero-Network Default**, with pluggable AI provider integration.
-- **Side-by-Side Benchmarking Matrix:** Automatically synthesizes 3 contrasting candidate archetypes (Lean Monolith vs Event Sagas vs Partitioned Cluster) and benchmarks them on throughput, latency, SPOFs, cost, and evolution triggers.
+- **Side-by-Side Benchmarking Matrix:** Synthesizes three archetypes (lean monolith, event-driven sagas, partitioned cluster). Health score and SPOF count come from ArchEval. Throughput, surge latency, drain time, and cost are shown only when a scenario pack computes them, and those figures are labeled with their source.
 
 ### 7. Multi-Candidate Alternative Comparison (`@archbench/comparison-engine`)
 Side-by-side evaluation of competing architectural choices, generating trade-off delta matrices and conditional recommendations.
@@ -149,10 +151,7 @@ Enables AI coding agents (Claude Code, Cursor, Antigravity) to validate, evaluat
 
 ### 10. Empirical Benchmark Suite (`benchmarks/`)
 50 diverse system designs across 10 architectural archetypes evaluated against curated ground-truth findings:
-- **Precision:** 100.00%
-- **Recall:** 100.00%
-- **F1 Score:** 100.00%
-- **Average Latency:** 1.2ms per case
+- **Precision, recall, F1, and latency** are printed by `pnpm run benchmark` and stored in `benchmarks/benchmark-run-results.json`. The harness exits non-zero on a rule-id or severity mismatch.
 
 ---
 
@@ -206,6 +205,12 @@ pnpm cli validate examples/notification-platform/archspec.yaml
 # Evaluate architecture against all 10 fitness tests and produce scorecard
 pnpm cli evaluate examples/notification-platform/archspec.yaml
 
+# SARIF for a pull request, plus an optional rule pack
+pnpm cli evaluate examples/notification-platform/archspec.yaml --format sarif --pack delivery,security
+
+# Findings added and removed between two specifications
+pnpm cli diff examples/url-shortener/archspec.yaml examples/notification-platform/archspec.yaml
+
 # Run declarative failure simulation scenarios
 pnpm cli scenario run examples/notification-platform/archspec.yaml --pack core-failures
 
@@ -223,6 +228,8 @@ pnpm cli diagram examples/notification-platform/archspec.yaml
 pnpm cli tests list
 pnpm cli scenarios list
 ```
+
+Scenario packs that ask for arrival rate, buffer capacity, or consumer rate read those values from `workload`. If the specification does not declare them, the scenario is not applicable and names the missing field. Install the opt-in hook with `cp hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit`. It evaluates staged `archspec.yaml` files with `--fail-on warning`. `.github/actions/evaluate` writes `archbench.sarif` for a pull request.
 
 ---
 

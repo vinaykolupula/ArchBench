@@ -1,0 +1,10 @@
+#!/bin/sh
+# Opt in with: cp hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+set -e
+files=$(git diff --cached --name-only --diff-filter=ACM | grep -E '(^|/)archspec\.ya?ml$' || true)
+if [ -z "$files" ]; then
+  exit 0
+fi
+for file in $files; do
+  pnpm exec archbench evaluate "$file" --format summary --fail-on warning
+done

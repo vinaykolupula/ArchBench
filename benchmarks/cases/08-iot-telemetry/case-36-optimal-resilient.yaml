@@ -73,6 +73,8 @@ architecture:
           messaging:
             overload_policy: alert_and_drop_oldest
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: telemetry-dlq
           name: SensorReading DLQ
           type: message_queue
@@ -80,6 +82,8 @@ architecture:
           responsibility: Quarantine queue.
           messaging:
             overload_policy: alert_on_call
+          deployment:
+            replicas: 2
         - id: telemetry-worker
           name: SensorReading Worker
           type: background_worker
@@ -96,24 +100,40 @@ architecture:
               max_attempts: 3
               backoff: exponential
               dead_letter_target: telemetry-dlq
+              jitter: true
       connections:
         - id: c36-user-api
           from: end-user
           to: telemetry-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c36-api-db
           from: telemetry-api
           to: telemetry-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c36-api-queue
           from: telemetry-api
           to: telemetry-queue
           protocol: asynchronous
           transport: amqp
+          purpose: Publish via transactional outbox
         - id: c36-queue-worker
           from: telemetry-queue
           to: telemetry-worker
           protocol: asynchronous
           transport: amqp
+        - id: edge-telemetry-worker-to-telemetry-dlq
+          from: telemetry-worker
+          to: telemetry-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

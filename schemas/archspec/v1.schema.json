@@ -86,6 +86,7 @@
                   "durability",
                   "consistency",
                   "security",
+                  "privacy",
                   "compliance",
                   "cost",
                   "operability",
@@ -259,7 +260,26 @@
                               "type": "string",
                               "enum": ["fixed", "exponential", "linear"]
                             },
+                            "jitter": { "type": "boolean" },
                             "dead_letter_target": { "type": "string" }
+                          }
+                        }
+                      }
+                    },
+                    "security": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "secret_references": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["ref"],
+                            "properties": {
+                              "ref": { "type": "string" },
+                              "vault_provider": { "type": "string" }
+                            }
                           }
                         }
                       }
@@ -292,7 +312,8 @@
                         "backoff": {
                           "type": "string",
                           "enum": ["fixed", "exponential", "linear"]
-                        }
+                        },
+                        "jitter": { "type": "boolean" }
                       }
                     }
                   }

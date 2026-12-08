@@ -1,7 +1,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import pc from "picocolors";
-import { evaluateArchSpecFile } from "@archbench/core";
+import { evaluateArchSpecFile, generateSarifReport } from "@archbench/core";
 
 export interface EvaluateCliOptions {
   alternative?: string;
@@ -9,6 +9,7 @@ export interface EvaluateCliOptions {
   format?: string;
   output?: string;
   failOn?: "critical" | "warning";
+  pack?: string;
 }
 
 export async function evaluateCommand(filePath: string, options: EvaluateCliOptions = {}) {
@@ -28,9 +29,13 @@ export async function evaluateCommand(filePath: string, options: EvaluateCliOpti
       ? options.category.split(",").map((c) => c.trim())
       : undefined;
 
+    const packs = options.pack
+      ? options.pack.split(",").map((name) => name.trim()).filter(Boolean)
+      : undefined;
     const evaluated = await evaluateArchSpecFile(resolvedPath, {
       alternativeId: options.alternative,
       categories,
+      packs,
     });
 
     const { validation, evaluation, markdownReport, jsonReport } = evaluated;
@@ -45,39 +50,34 @@ export async function evaluateCommand(filePath: string, options: EvaluateCliOpti
     }
 
     const format = (options.format || "markdown").toLowerCase();
-    if (!["markdown", "json", "summary"].includes(format)) {
-      console.error(pc.red(`✖ Unsupported format "${format}". Supported formats: markdown, json, summary.`));
+    if (!["markdown", "json", "summary", "sarif"].includes(format)) {
+      console.error(pc.red(`✖ Unsupported format "${format}". Supported formats: markdown, json, summary, sarif.`));
       process.exitCode = 1;
       return;
     }
 
+    const sourceText = format === "sarif" ? await fs.readFile(resolvedPath, "utf8") : "";
+    const sarifReport = format === "sarif"
+      ? generateSarifReport(evaluation, { filePath, sourceText })
+      : "";
+    const content = format === "json" ? jsonReport : format === "sarif" ? sarifReport : markdownReport;
+
     if (options.output) {
       const outputPath = path.resolve(baseDir, options.output);
       await fs.mkdir(path.dirname(outputPath), { recursive: true });
-      const content = format === "json" ? jsonReport : markdownReport;
       await fs.writeFile(outputPath, content, "utf-8");
       console.log(pc.green(`✔ Wrote evaluation report to ${outputPath}`));
+    } else if (format === "summary") {
+      printConsoleSummary(evaluation);
     } else {
-      if (format === "json") {
-        console.log(jsonReport);
-      } else if (format === "summary") {
-        printConsoleSummary(evaluation);
-      } else {
-        console.log(markdownReport);
-      }
+      console.log(content);
     }
 
-    // Determine exit code
     const failOn = options.failOn || "critical";
-    let shouldFail = false;
-
-    for (const alt of Object.values(evaluation.alternatives)) {
-      if (failOn === "warning" && (alt.summary.criticalCount > 0 || alt.summary.errorCount > 0 || alt.summary.warningCount > 0)) {
-        shouldFail = true;
-      } else if (alt.summary.criticalCount > 0 || alt.summary.errorCount > 0) {
-        shouldFail = true;
-      }
-    }
+    const shouldFail =
+      evaluation.status === "failed" ||
+      (failOn === "warning" && evaluation.status === "warning") ||
+      (evaluation.errors?.length ?? 0) > 0;
 
     if (shouldFail) {
       process.exitCode = 1;
@@ -94,7 +94,12 @@ function printConsoleSummary(evaluation: any): void {
 
   for (const altId of Object.keys(evaluation.alternatives)) {
     const alt = evaluation.alternatives[altId];
-    const statusText = alt.passed ? pc.green("PASSED") : pc.red("ACTION REQUIRED");
+    const statusText =
+      alt.status === "passed"
+        ? pc.green("PASSED")
+        : alt.status === "warning"
+          ? pc.yellow("WARNING")
+          : pc.red("FAILED");
     console.log(pc.bold(`Alternative [${altId}]: ${statusText} | Health Score: ${alt.score}/100`));
     console.log(`  Requirements: ${alt.summary.requirementCoverage.mapped}/${alt.summary.requirementCoverage.total} (${alt.summary.requirementCoverage.percentage}%)`);
     console.log(`  Findings: ${alt.summary.totalFindings} total (` +

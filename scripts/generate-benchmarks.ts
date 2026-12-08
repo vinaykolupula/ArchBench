@@ -470,9 +470,9 @@ cases.push({
     archetype: "01-url-shortener",
     category: "flawed",
     title: "Synchronous Chain Cascade Shortener",
-    description: "Triggers STRUC-001 due to 4 synchronous hops.",
+    description: "Triggers STRUC-001 due to 4 synchronous hops from both the user and the gateway.",
     expectedFindingRuleIds: ["STRUC-001"],
-    expectedFindingSeverities: { warning: 1 },
+    expectedFindingSeverities: { warning: 2 },
     relativeFilePath: "benchmarks/cases/01-url-shortener/case-05-sync-chain-cascade.yaml",
   },
 });
@@ -651,9 +651,9 @@ cases.push({
     archetype: "02-notification-platform",
     category: "flawed",
     title: "Synchronous Cascade Notification Platform",
-    description: "Triggers STRUC-001 (synchronous chain to external provider).",
+    description: "Triggers STRUC-001 (synchronous chain to external provider from both the user and the gateway).",
     expectedFindingRuleIds: ["STRUC-001"],
-    expectedFindingSeverities: { warning: 1 },
+    expectedFindingSeverities: { warning: 2 },
     relativeFilePath: "benchmarks/cases/02-notification-platform/case-07-sync-chain-cascade.yaml",
   },
 });
@@ -1032,7 +1032,7 @@ for (const tmpl of templates) {
       title: `SPOF ${entityName} Ingress`,
       description: "Triggers REL-004.",
       expectedFindingRuleIds: ["REL-004"],
-      expectedFindingSeverities: { warning: 1 },
+      expectedFindingSeverities: { critical: 1 },
       relativeFilePath: `benchmarks/cases/${archetypeDir}/${spofId}.yaml`,
     },
   });
@@ -1159,7 +1159,7 @@ for (const tmpl of templates) {
       title: `Shared DB Coupling ${entityName}`,
       description: "Triggers STRUC-002.",
       expectedFindingRuleIds: ["STRUC-002"],
-      expectedFindingSeverities: { error: 1 },
+      expectedFindingSeverities: { warning: 1 },
       relativeFilePath: `benchmarks/cases/${archetypeDir}/${sdId}.yaml`,
     },
   });
@@ -1227,6 +1227,96 @@ for (const tmpl of templates) {
   caseIndex++;
 }
 
+const STATEFUL_TYPES = new Set([
+  "relational_database",
+  "document_database",
+  "key_value_store",
+  "cache",
+  "object_storage",
+  "search_engine",
+  "message_queue",
+  "event_stream",
+]);
+
+function prepareBenchmarkCase(spec: any, expectedRules: string[]) {
+  const expected = new Set(expectedRules);
+  for (const alt of spec.architecture?.alternatives || []) {
+    const components = alt.components || [];
+    for (const comp of components) {
+      if (STATEFUL_TYPES.has(comp.type) && (comp.deployment?.replicas === undefined || comp.deployment?.replicas === null)) {
+        comp.deployment = { ...(comp.deployment || {}), replicas: 2 };
+      }
+      const retry = comp.behavior?.retry_policy;
+      if (retry?.backoff === "exponential" && retry.jitter !== true) {
+        retry.jitter = true;
+      }
+    }
+    for (const edge of alt.connections || []) {
+      if (edge.protocol === "synchronous" && !edge.retry_policy) {
+        edge.retry_policy = { max_attempts: 3, backoff: "exponential", jitter: true };
+      }
+      if (!expected.has("DATA-001")) {
+        const target = components.find((c: any) => c.id === edge.to);
+        if (target && (target.type === "message_queue" || target.type === "event_stream")) {
+          const purpose = String(edge.purpose || "");
+          if (!purpose.toLowerCase().includes("outbox")) {
+            edge.purpose = purpose ? `${purpose}; transactional outbox` : "Publish via transactional outbox";
+          }
+        }
+      }
+    }
+    if (!expected.has("REL-003")) {
+      for (const comp of components) {
+        const consumes = (alt.connections || []).some((edge: any) => {
+          if (edge.to !== comp.id) return false;
+          const source = components.find((c: any) => c.id === edge.from);
+          return source && (source.type === "message_queue" || source.type === "event_stream");
+        });
+        if (comp.type !== "background_worker" && !consumes) continue;
+        const targetId = comp.behavior?.retry_policy?.dead_letter_target;
+        const target = components.find((c: any) => c.id === targetId);
+        if (target && (target.type === "message_queue" || target.type === "event_stream")) continue;
+        const dlqId = `${comp.id}-dlq`;
+        if (!components.some((c: any) => c.id === dlqId)) {
+          components.push({
+            id: dlqId,
+            name: `${comp.name || comp.id} DLQ`,
+            type: "message_queue",
+            technology: "DLQ",
+            responsibility: "Dead letter quarantine for exhausted messages.",
+            messaging: { overload_policy: "alert_on_message", delivery_semantics: "at_least_once" },
+            deployment: { replicas: 2 },
+          });
+        }
+        comp.behavior = comp.behavior || {};
+        const existing = comp.behavior.retry_policy || {};
+        comp.behavior.retry_policy = {
+          max_attempts: existing.max_attempts || 3,
+          backoff: existing.backoff || "exponential",
+          jitter: true,
+          dead_letter_target: dlqId,
+        };
+      }
+    }
+    for (const comp of components) {
+      const targetId = comp.behavior?.retry_policy?.dead_letter_target;
+      if (!targetId) continue;
+      if (!components.some((c: any) => c.id === targetId)) continue;
+      const connections = alt.connections || (alt.connections = []);
+      const linked = connections.some((edge: any) => edge.from === targetId || edge.to === targetId);
+      if (linked) continue;
+      connections.push({
+        id: `edge-${comp.id}-to-${targetId}`,
+        from: comp.id,
+        to: targetId,
+        protocol: "asynchronous",
+        transport: "kafka",
+        purpose: "Dead-letter quarantine",
+      });
+    }
+  }
+}
+
 async function main() {
   console.log(`Generating ${cases.length} benchmark cases across 10 archetypes...`);
   const rootDir = path.resolve(import.meta.dirname || process.cwd(), "..");
@@ -1236,6 +1326,7 @@ async function main() {
 
   const gtIndex: Record<string, GroundTruthCase> = {};
   for (const c of cases) {
+    prepareBenchmarkCase(c.spec, c.groundTruth.expectedFindingRuleIds);
     const dir = path.join(casesDir, c.dir);
     await fs.mkdir(dir, { recursive: true });
     const fp = path.join(dir, c.filename);

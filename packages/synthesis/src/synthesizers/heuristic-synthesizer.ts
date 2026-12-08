@@ -499,8 +499,152 @@ export function synthesizeHeuristicAlternatives(brief: SystemDesignBrief) {
     ],
   };
 
+  const alternatives = [alt1, alt2, alt3].map((candidate) => {
+    const alt = candidate as any;
+    applyDomainShape(brief, alt, primaryReq);
+    alt.workload = {
+      peak_requests_per_second: brief.scaleTargets.peakRps,
+      baseline_rps: brief.scaleTargets.peakRps,
+      baseline_peak_rps: brief.scaleTargets.peakRps,
+      arrival_rate: brief.scaleTargets.peakRps,
+      arrival_rate_per_sec: brief.scaleTargets.peakRps,
+    };
+    return hardenGeneratedAlternative(alt);
+  });
   return {
     normalized,
-    alternatives: [alt1, alt2, alt3],
+    alternatives,
   };
+}
+
+const GENERATED_STATEFUL = new Set([
+  "relational_database",
+  "document_database",
+  "key_value_store",
+  "cache",
+  "object_storage",
+  "search_engine",
+  "message_queue",
+  "event_stream",
+]);
+
+function applyDomainShape(brief: SystemDesignBrief, alt: any, primaryReq: string) {
+  const base = sanitizeId(brief.name);
+  const domain = brief.domain;
+
+  if (domain === "financial-technology") {
+    for (const comp of alt.components) {
+      if (comp.type === "relational_database") {
+        comp.name = `${brief.name} Single-Writer Journal`;
+        comp.technology = "Single-writer double-entry journal";
+        comp.responsibility = "One service appends immutable double-entry entries. Replicas exist for failover, not for a second writer.";
+      }
+    }
+    alt.description = `${alt.description} The ledger has a single writing service.`;
+  }
+
+  if (domain === "collaborative-productivity" && alt.id === "event-driven-sagas") {
+    alt.name = "CRDT Document Log with Snapshot Store";
+    alt.description = `Conflict-free document log for ${brief.name}, with a session service and periodic object-storage snapshots.`;
+    const db = alt.components.find((c: any) => String(c.id).endsWith("transactional-db"));
+    if (db) {
+      db.name = `${brief.name} CRDT Document Log`;
+      db.type = "document_database";
+      db.technology = "Document log with CRDT state";
+      db.data = { ...(db.data || {}), ownership: `${base}-document` };
+    }
+    const snapshots = `${base}-canvas-snapshots`;
+    alt.components.push({
+      id: snapshots,
+      name: `${brief.name} Canvas Snapshots`,
+      type: "object_storage",
+      technology: "Object storage",
+      responsibility: "Persists periodic canvas snapshots. Invalidation is the next snapshot, not a cache.",
+      requirements: [primaryReq],
+      deployment: { replicas: 2, platform: "Object storage" },
+      data: { ownership: `${base}-snapshots` },
+    });
+    alt.connections.push({
+      id: "conn-worker-to-snapshots",
+      from: `${base}-async-worker`,
+      to: snapshots,
+      protocol: "synchronous",
+      transport: "https",
+      purpose: "Read snapshot bytes for client catch-up.",
+      timeout_ms: 80,
+      retry_policy: { max_attempts: 3, backoff: "exponential", jitter: true },
+    });
+  }
+
+  if (domain === "digital-media") {
+    const originals = `${base}-media-originals`;
+    if (!alt.components.some((c: any) => c.id === originals)) {
+      alt.components.push({
+        id: originals,
+        name: `${brief.name} Original Media`,
+        type: "object_storage",
+        technology: "Object storage",
+        responsibility: "Stores uploaded source video for parallel chunk transcode.",
+        requirements: [primaryReq],
+        deployment: { replicas: 2, platform: "Object storage" },
+        data: { ownership: `${base}-media` },
+      });
+      const writer = alt.components.find((c: any) => c.type === "service" || c.type === "application");
+      if (writer) {
+        alt.connections.push({
+          id: "conn-writer-to-originals",
+          from: writer.id,
+          to: originals,
+          protocol: "synchronous",
+          transport: "https",
+          purpose: "Store the uploaded source object.",
+          timeout_ms: 200,
+          retry_policy: { max_attempts: 3, backoff: "exponential", jitter: true },
+        });
+      }
+    }
+    alt.description = `${alt.description} Source video lands in object storage and workers transcode it.`;
+  }
+}
+
+function hardenGeneratedAlternative(alt: any) {
+  const components = alt.components || [];
+  for (const comp of components) {
+    const replicas = comp.deployment?.replicas;
+    if (GENERATED_STATEFUL.has(comp.type) && (replicas === undefined || replicas < 2)) {
+      comp.deployment = { ...(comp.deployment || {}), replicas: 2 };
+    }
+    if (
+      (comp.type === "service" || comp.type === "application" || comp.type === "api_gateway" || comp.type === "background_worker") &&
+      (replicas === undefined || replicas < 2)
+    ) {
+      comp.deployment = { ...(comp.deployment || {}), replicas: 2 };
+    }
+    const retry = comp.behavior?.retry_policy;
+    if (retry?.backoff === "exponential") retry.jitter = true;
+  }
+  const ids = new Set(components.map((c: any) => c.id));
+  for (const edge of alt.connections || []) {
+    if (edge.protocol === "synchronous" && ids.has(edge.from) && ids.has(edge.to)) {
+      edge.retry_policy = edge.retry_policy || { max_attempts: 3, backoff: "exponential" };
+      if (edge.retry_policy.backoff === "exponential") edge.retry_policy.jitter = true;
+    }
+    const target = components.find((c: any) => c.id === edge.to);
+    if (target && (target.type === "message_queue" || target.type === "event_stream")) {
+      const purpose = String(edge.purpose || "");
+      if (!purpose.toLowerCase().includes("outbox")) {
+        edge.purpose = purpose ? `${purpose}; transactional outbox` : "Publish via transactional outbox";
+      }
+    }
+  }
+  for (const comp of components) {
+    if (comp.type !== "background_worker") continue;
+    const targetId = comp.behavior?.retry_policy?.dead_letter_target;
+    const target = components.find((c: any) => c.id === targetId);
+    if (target && (target.type === "message_queue" || target.type === "event_stream")) {
+      if (comp.behavior?.retry_policy?.backoff === "exponential") comp.behavior.retry_policy.jitter = true;
+      continue;
+    }
+  }
+  return alt;
 }

@@ -53,6 +53,10 @@ export function validateArchSpec(
     }
   }
 
+  if (data && typeof data === "object") {
+    collectSecretWarnings(data, "", warnings, getLocation);
+  }
+
   // If base schema failed critically, return early
   if (errors.length > 0 || !data || typeof data !== "object") {
     return { valid: false, errors, warnings };
@@ -106,6 +110,14 @@ export function validateArchSpec(
             path: `${compPath}/id`,
             message: `Duplicate component ID "${comp.id}" in alternative "${alt.id}"`,
             rule: "semantic.unique_component_id",
+            location: getLocation(`${compPath}/id`),
+          });
+        }
+        if (validContextEndpointIds.has(comp.id)) {
+          errors.push({
+            path: `${compPath}/id`,
+            message: `Component ID "${comp.id}" collides with a user or external system id`,
+            rule: "semantic.component_context_id_collision",
             location: getLocation(`${compPath}/id`),
           });
         }
@@ -219,4 +231,42 @@ export function validateArchSpec(
     errors,
     warnings,
   };
+}
+
+const SECRET_KEY = /(?:^|[._-])(password|secret|private_key)(?:$|[._-])/i;
+const CONNECTION_STRING = /(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqp):\/\/[^\s:]+:[^\s@]+@/i;
+const SECRET_ASSIGNMENT = /\b(?:password|secret|private_key)\b\s*[:=]\s*\S+/i;
+
+function collectSecretWarnings(
+  value: unknown,
+  path: string,
+  warnings: DiagnosticError[],
+  getLocation: (path: string) => SourceLocation | undefined
+) {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => collectSecretWarnings(item, `${path}/${index}`, warnings, getLocation));
+    return;
+  }
+  if (!value || typeof value !== "object") return;
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    const childPath = `${path}/${key}`;
+    if (key !== "secret_references" && SECRET_KEY.test(key)) {
+      warnings.push({
+        path: childPath,
+        message: `Property "${key}" looks like a secret. Reference it through security.secret_references instead of embedding it.`,
+        rule: "security.secret_shaped_value",
+        location: getLocation(childPath),
+      });
+    }
+    if (typeof child === "string" && (CONNECTION_STRING.test(child) || SECRET_ASSIGNMENT.test(child))) {
+      warnings.push({
+        path: childPath,
+        message: `Value at "${childPath}" looks like a password, secret, private key, or connection string.`,
+        rule: "security.secret_shaped_value",
+        location: getLocation(childPath),
+      });
+    } else if (child && typeof child === "object") {
+      collectSecretWarnings(child, childPath, warnings, getLocation);
+    }
+  }
 }

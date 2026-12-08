@@ -40,6 +40,8 @@ architecture:
           messaging:
             overload_policy: bounded_retention
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: chat-worker
           name: Message Worker
           type: background_worker
@@ -51,14 +53,36 @@ architecture:
             replicas: 3
           behavior:
             idempotent: false
+            retry_policy:
+              max_attempts: 3
+              backoff: exponential
+              jitter: true
+              dead_letter_target: chat-worker-dlq
+        - id: chat-worker-dlq
+          name: Message Worker DLQ
+          type: message_queue
+          technology: DLQ
+          responsibility: Dead letter quarantine for exhausted messages.
+          messaging:
+            overload_policy: alert_on_message
+            delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
       connections:
         - id: c18-user-queue
           from: end-user
           to: chat-queue
           protocol: asynchronous
           transport: kafka
+          purpose: Publish via transactional outbox
         - id: c18-queue-worker
           from: chat-queue
           to: chat-worker
           protocol: asynchronous
           transport: kafka
+        - id: edge-chat-worker-to-chat-worker-dlq
+          from: chat-worker
+          to: chat-worker-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

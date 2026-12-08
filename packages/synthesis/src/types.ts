@@ -29,17 +29,24 @@ export interface SystemDesignPreset {
   brief: SystemDesignBrief;
 }
 
+export type MetricSource = "heuristic" | "scenario";
+
+export interface SourcedMetric {
+  value: number;
+  metricSource: MetricSource;
+}
+
 export interface CandidateBenchmarkMetrics {
   healthScore: number;
   status: "passed" | "risks" | "failed";
-  maxThroughputRps: number;
-  latencySurgeP99Ms: number;
-  queueDrainSeconds: number;
+  maxThroughputRps?: SourcedMetric;
+  latencySurgeP99Ms?: SourcedMetric;
+  queueDrainSeconds?: SourcedMetric;
   singlePointsOfFailureCount: number;
   componentCount: number;
   deployableCount: number;
   statefulStoreCount: number;
-  estimatedMonthlyCostUsd: number;
+  estimatedMonthlyCostUsd?: SourcedMetric;
   cognitiveComplexity: "Low" | "Moderate" | "High" | "Extreme";
 }
 
@@ -63,6 +70,7 @@ export interface ArchitecturalVerdict {
     threshold: string;
     action: string;
   }>;
+  error?: string;
 }
 
 export interface SynthesisResult {
@@ -73,4 +81,6 @@ export interface SynthesisResult {
   verdict: ArchitecturalVerdict;
   fullArchSpecYaml: string;
   fullArchSpec: ArchSpec;
+  source?: "ai" | "heuristic";
+  aiError?: string;
 }

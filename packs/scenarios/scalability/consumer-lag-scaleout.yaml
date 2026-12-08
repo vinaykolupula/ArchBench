@@ -12,10 +12,10 @@ preconditions:
 inputs:
   arrival_rate:
     type: number
-    default: 10000
+    source: architecture
   base_worker_capacity:
     type: number
-    default: 4000
+    source: architecture
   autoscale_scaleout_factor:
     type: number
     default: 3

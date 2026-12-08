@@ -1,5 +1,6 @@
 import { EvaluationResult, AlternativeEvaluation } from "@archbench/archeval";
 import { ArchitectureGraph } from "@archbench/graph-engine";
+import { redactSecrets } from "./redact.js";
 
 export interface MarkdownReportOptions {
   graphs?: Map<string, ArchitectureGraph>;
@@ -10,11 +11,18 @@ export function generateMarkdownReport(
   options: MarkdownReportOptions = {}
 ): string {
   const lines: string[] = [];
-  const statusBadge = result.passed ? "🟢 PASS" : "🔴 FAIL (Policy Violations Detected)";
+  const statusBadge =
+    result.status === "passed"
+      ? "PASS"
+      : result.status === "warning"
+        ? "WARNING (Remediation Recommended)"
+        : "FAIL (Remediation Required)";
 
   lines.push(`# ArchBench Architecture Evaluation Report`);
   lines.push(`**Project:** \`${result.metadata.project}\` | **Spec Version:** \`${result.metadata.specVersion}\` | **Profile:** \`${result.metadata.profile}\``);
-  lines.push(`**Evaluated At:** ${result.metadata.evaluatedAt} | **Status:** ${statusBadge}\n`);
+  lines.push(
+    `**Evaluated At:** ${result.metadata.evaluatedAt} (run time, not a content hash) | **Status:** ${statusBadge}\n`
+  );
 
   for (const altId of Object.keys(result.alternatives)) {
     const alt = result.alternatives[altId];
@@ -22,7 +30,7 @@ export function generateMarkdownReport(
   }
 
   lines.push(`---\n*Report generated deterministically by ArchBench.*`);
-  return lines.join("\n");
+  return redactSecrets(lines.join("\n"));
 }
 
 function renderAlternativeSection(
@@ -31,7 +39,9 @@ function renderAlternativeSection(
   graph?: ArchitectureGraph
 ): void {
   lines.push(`## Alternative: ${alt.alternativeName} (\`${alt.alternativeId}\`)`);
-  lines.push(`**Outcome:** ${alt.passed ? "🟢 PASSED" : "🔴 ACTION REQUIRED"}\n`);
+  const outcome =
+    alt.status === "passed" ? "PASSED" : alt.status === "warning" ? "WARNING" : "ACTION REQUIRED";
+  lines.push(`**Outcome:** ${outcome}\n`);
 
   // Summary Metrics Table
   lines.push(`### 1. Executive Summary`);

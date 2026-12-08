@@ -24,6 +24,7 @@ interface CaseEvaluationSummary {
   truePositives: string[];
   falsePositives: string[];
   falseNegatives: string[];
+  severityMismatch: boolean;
   durationMs: number;
 }
 
@@ -65,6 +66,16 @@ async function runBenchmarkSuite() {
     const fp = actualRuleIds.filter((r) => !expectedRuleSet.has(r));
     const fn = gt.expectedFindingRuleIds.filter((r) => !actualRuleSet.has(r));
 
+    const severityCounts: Record<string, number> = {};
+    for (const finding of alt?.findings || []) {
+      severityCounts[finding.severity] = (severityCounts[finding.severity] || 0) + 1;
+    }
+    const expectedSeverities = gt.expectedFindingSeverities || {};
+    const severityKeys = new Set([...Object.keys(expectedSeverities), ...Object.keys(severityCounts)]);
+    const severityMismatch = [...severityKeys].some(
+      (key) => (expectedSeverities[key] || 0) !== (severityCounts[key] || 0)
+    );
+
     totalTp += tp.length;
     totalFp += fp.length;
     totalFn += fn.length;
@@ -80,6 +91,7 @@ async function runBenchmarkSuite() {
       truePositives: tp,
       falsePositives: fp,
       falseNegatives: fn,
+      severityMismatch,
       durationMs: caseDuration,
     });
   }
@@ -89,6 +101,8 @@ async function runBenchmarkSuite() {
   const recall = totalTp + totalFn > 0 ? totalTp / (totalTp + totalFn) : 1;
   const f1 = precision + recall > 0 ? (2 * precision * recall) / (precision + recall) : 1;
   const schemaValidCount = summaries.filter((s) => s.schemaValid).length;
+  const severityMismatchCount = summaries.filter((s) => s.severityMismatch).length;
+  const schemaPct = summaries.length === 0 ? 0 : (schemaValidCount / summaries.length) * 100;
 
   console.log(
     "| Case ID                                     | Category    | Valid | Score | Status | Expected       | Actual         | Result |"
@@ -99,7 +113,10 @@ async function runBenchmarkSuite() {
 
   for (const s of summaries) {
     const statusText = s.passed ? "PASS" : "FAIL";
-    const match = s.falsePositives.length === 0 && s.falseNegatives.length === 0 ? "EXACT" : "MISMATCH";
+    const match =
+      s.falsePositives.length === 0 && s.falseNegatives.length === 0 && !s.severityMismatch
+        ? "EXACT"
+        : "MISMATCH";
     const expStr = s.expectedRules.join(",") || "none";
     const actStr = s.actualRules.join(",") || "none";
 
@@ -112,7 +129,10 @@ async function runBenchmarkSuite() {
   console.log("                           BENCHMARK SUITE SUMMARY                            ");
   console.log("===============================================================================");
   console.log(`Total Cases Evaluated:       ${summaries.length}`);
-  console.log(`Schema Validation Rate:     ${schemaValidCount} / ${summaries.length} (100.0%)`);
+  console.log(
+    `Schema Validation Rate:     ${schemaValidCount} / ${summaries.length} (${schemaPct.toFixed(1)}%)`
+  );
+  console.log(`Severity Mismatches:        ${severityMismatchCount}`);
   console.log(`True Positives (TP):        ${totalTp}`);
   console.log(`False Positives (FP):       ${totalFp}`);
   console.log(`False Negatives (FN):       ${totalFn}`);
@@ -142,8 +162,13 @@ async function runBenchmarkSuite() {
   await fs.writeFile(resultsPath, JSON.stringify(reportData, null, 2), "utf-8");
   console.log(`✓ Benchmark report written to ${resultsPath}\n`);
 
-  if (schemaValidCount !== summaries.length) {
-    throw new Error(`Schema validation failed on ${summaries.length - schemaValidCount} cases.`);
+  if (
+    schemaValidCount !== summaries.length ||
+    totalFp > 0 ||
+    totalFn > 0 ||
+    severityMismatchCount > 0
+  ) {
+    process.exitCode = 1;
   }
 }
 

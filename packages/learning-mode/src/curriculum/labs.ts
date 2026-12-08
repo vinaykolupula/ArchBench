@@ -146,7 +146,7 @@ architecture:
           title: "Adopt Transactional Outbox Pattern for Order Events"
           status: accepted
           context: "Direct dual writes to PostgreSQL and RabbitMQ risk partial crash state drift."
-          choice: "Persist domain mutation and outbox record inside the same local ACID transaction; relay via CDC."
+          choice: "order-api persists the domain mutation and outbox record inside the same local ACID transaction; relay via CDC."
           requirements: [REQ-ORDER-01]
       components:
         - id: order-api
@@ -365,6 +365,8 @@ architecture:
           messaging:
             delivery_semantics: at_least_once
             overload_policy: "throttle_429_and_autoscale"
+          deployment:
+            replicas: 2
         - id: charge-dlq
           name: "Charge Dead-Letter Queue"
           type: message_queue
@@ -372,6 +374,8 @@ architecture:
           responsibility: "Quarantines exhausted poison charge payloads."
           messaging:
             overload_policy: "alert_oncall"
+          deployment:
+            replicas: 2
         - id: charge-worker
           name: "Charge Worker"
           type: background_worker
@@ -386,6 +390,7 @@ architecture:
             retry_policy:
               max_attempts: 4
               backoff: exponential
+              jitter: true
               dead_letter_target: charge-dlq
       connections:
         - id: c1
@@ -558,7 +563,7 @@ architecture:
           title: "Transactional Outbox + Shallow Sync Core"
           status: accepted
           context: "Deep sync chains compound tail latency and risk failure cascades."
-          choice: "Commit checkout + outbox row in orders-db and relay post-order shipping via Kafka."
+          choice: "checkout-core commits the checkout row and outbox record in orders-db, then relays post-order shipping via Kafka."
           requirements: [REQ-CHK-01]
       components:
         - id: api-gw
@@ -582,6 +587,7 @@ architecture:
           responsibility: "Stores checkout rows and outbox table."
           requirements: [REQ-CHK-01]
           data: { ownership: "checkout-domain" }
+          deployment: { replicas: 2 }
         - id: fulfillment-bus
           name: "Fulfillment Event Stream"
           type: event_stream
@@ -591,6 +597,7 @@ architecture:
           messaging:
             delivery_semantics: at_least_once
             overload_policy: "partition_backpressure"
+          deployment: { replicas: 2 }
         - id: shipping-worker
           name: "Shipping Fulfillment Worker"
           type: background_worker
@@ -604,6 +611,7 @@ architecture:
             retry_policy:
               max_attempts: 4
               backoff: exponential
+              jitter: true
               dead_letter_target: shipping-dlq
         - id: shipping-dlq
           name: "Shipping DLQ"
@@ -612,6 +620,7 @@ architecture:
           responsibility: "Quarantines failed dispatches."
           messaging:
             overload_policy: "alert_ops"
+          deployment: { replicas: 2 }
       connections:
         - id: c1
           from: buyer
@@ -623,16 +632,26 @@ architecture:
           to: checkout-core
           protocol: synchronous
           transport: grpc
+          retry_policy: { max_attempts: 3, backoff: exponential, jitter: true }
         - id: c3
           from: checkout-core
           to: orders-db
           protocol: synchronous
           transport: tcp
+          purpose: "Write checkout row and outbox record"
+          retry_policy: { max_attempts: 3, backoff: exponential, jitter: true }
         - id: c4
           from: checkout-core
           to: fulfillment-bus
           protocol: asynchronous
           transport: kafka
+          purpose: "Publish transactional outbox OrderConfirmed events"
+        - id: c6
+          from: shipping-worker
+          to: shipping-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: "Quarantine exhausted shipping jobs"
         - id: c5
           from: fulfillment-bus
           to: shipping-worker

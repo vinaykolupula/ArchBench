@@ -40,6 +40,8 @@ architecture:
           messaging:
             overload_policy: bounded_retention
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: checkout-worker
           name: Order Worker
           type: background_worker
@@ -51,14 +53,36 @@ architecture:
             replicas: 3
           behavior:
             idempotent: false
+            retry_policy:
+              max_attempts: 3
+              backoff: exponential
+              jitter: true
+              dead_letter_target: checkout-worker-dlq
+        - id: checkout-worker-dlq
+          name: Order Worker DLQ
+          type: message_queue
+          technology: DLQ
+          responsibility: Dead letter quarantine for exhausted messages.
+          messaging:
+            overload_policy: alert_on_message
+            delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
       connections:
         - id: c13-user-queue
           from: end-user
           to: checkout-queue
           protocol: asynchronous
           transport: kafka
+          purpose: Publish via transactional outbox
         - id: c13-queue-worker
           from: checkout-queue
           to: checkout-worker
           protocol: asynchronous
           transport: kafka
+        - id: edge-checkout-worker-to-checkout-worker-dlq
+          from: checkout-worker
+          to: checkout-worker-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

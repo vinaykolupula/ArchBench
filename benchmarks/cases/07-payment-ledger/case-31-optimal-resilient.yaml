@@ -73,6 +73,8 @@ architecture:
           messaging:
             overload_policy: alert_and_drop_oldest
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: ledger-dlq
           name: Transaction DLQ
           type: message_queue
@@ -80,6 +82,8 @@ architecture:
           responsibility: Quarantine queue.
           messaging:
             overload_policy: alert_on_call
+          deployment:
+            replicas: 2
         - id: ledger-worker
           name: Transaction Worker
           type: background_worker
@@ -96,24 +100,40 @@ architecture:
               max_attempts: 3
               backoff: exponential
               dead_letter_target: ledger-dlq
+              jitter: true
       connections:
         - id: c31-user-api
           from: end-user
           to: ledger-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c31-api-db
           from: ledger-api
           to: ledger-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c31-api-queue
           from: ledger-api
           to: ledger-queue
           protocol: asynchronous
           transport: amqp
+          purpose: Publish via transactional outbox
         - id: c31-queue-worker
           from: ledger-queue
           to: ledger-worker
           protocol: asynchronous
           transport: amqp
+        - id: edge-ledger-worker-to-ledger-dlq
+          from: ledger-worker
+          to: ledger-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

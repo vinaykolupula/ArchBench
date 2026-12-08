@@ -75,6 +75,8 @@ architecture:
           messaging:
             overload_policy: drop_head_after_alarm
             delivery_semantics: at_least_once
+          deployment:
+            replicas: 2
         - id: notify-dlq
           name: Dead Letter Queue
           type: message_queue
@@ -82,6 +84,8 @@ architecture:
           responsibility: Dead letter quarantine.
           messaging:
             overload_policy: alert_operator
+          deployment:
+            replicas: 2
         - id: dispatch-worker
           name: Dispatch Worker
           type: background_worker
@@ -98,22 +102,32 @@ architecture:
               max_attempts: 3
               backoff: exponential
               dead_letter_target: notify-dlq
+              jitter: true
       connections:
         - id: c06-user-api
           from: end-user
           to: notify-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c06-api-db
           from: notify-api
           to: notify-db
           protocol: synchronous
           transport: tcp
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c06-api-queue
           from: notify-api
           to: notify-queue
           protocol: asynchronous
           transport: amqp
+          purpose: Publish via transactional outbox
         - id: c06-queue-worker
           from: notify-queue
           to: dispatch-worker
@@ -124,3 +138,13 @@ architecture:
           to: email-gateway
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
+        - id: edge-dispatch-worker-to-notify-dlq
+          from: dispatch-worker
+          to: notify-dlq
+          protocol: asynchronous
+          transport: kafka
+          purpose: Dead-letter quarantine

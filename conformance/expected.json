@@ -1,0 +1,12 @@
+{
+  "conformance/held-out/clean.yaml": [],
+  "conformance/held-out/spof-database.yaml": ["REL-004"],
+  "conformance/held-out/missing-retry.yaml": ["REL-001"],
+  "conformance/held-out/unmapped-must.yaml": ["REQ-COV-001"],
+  "conformance/held-out/dual-write.yaml": ["DATA-001"],
+  "examples/ecommerce-backend/archspec.yaml": ["GRAPH-002", "REL-001", "REL-004", "STRUC-002"],
+  "examples/realtime-chat/archspec.yaml": ["GRAPH-002", "REL-001", "REL-004"],
+  "examples/notification-platform/archspec.yaml": ["DATA-001", "REL-001", "REL-004", "REQ-COV-001", "SCAL-001", "STRUC-001", "STRUC-002"],
+  "examples/rag-document-pipeline/archspec.yaml": ["DATA-001", "REL-001", "REL-004", "STRUC-002"],
+  "examples/url-shortener/archspec.yaml": ["DATA-001", "REL-001", "REL-004", "STRUC-002"]
+}

@@ -82,18 +82,34 @@ architecture:
           to: api-gateway
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c02-gw-svc
           from: api-gateway
           to: shortener-svc
           protocol: synchronous
           transport: http
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c02-svc-cache
           from: shortener-svc
           to: redis-cache
           protocol: synchronous
           transport: redis
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c02-svc-db
           from: shortener-svc
           to: postgres-db
           protocol: synchronous
           transport: postgres
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true

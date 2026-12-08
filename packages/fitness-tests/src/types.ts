@@ -39,12 +39,20 @@ export interface EvaluationContext {
   graph: ArchitectureGraph;
 }
 
+export interface FitnessRuleContract {
+  /** How severities are assigned. This sentence is the published catalog. */
+  severity: string;
+  /** The invariant the rule enforces. This sentence is the published catalog. */
+  invariant: string;
+}
+
 export interface FitnessTest {
   id: string;
   version: string;
   title: string;
   category: string;
   description: string;
+  contract: FitnessRuleContract;
   evaluate(context: EvaluationContext): ArchitectureFinding[];
 }
 

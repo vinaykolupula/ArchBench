@@ -8,7 +8,8 @@ export function findPathsBetween(
   startId: string,
   endId: string,
   edges: GraphEdge[],
-  syncOnly = false
+  syncOnly = false,
+  maxHops = 50
 ): CriticalPath[] {
   const filteredEdges = syncOnly
     ? edges.filter((e) => e.protocol === "synchronous")
@@ -44,6 +45,8 @@ export function findPathsBetween(
       });
       return;
     }
+
+    if (currentEdges.length >= maxHops) return;
 
     const nextEdges = adj.get(current) || [];
     for (const edge of nextEdges) {

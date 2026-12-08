@@ -90,6 +90,27 @@ describe("validateArchSpec", () => {
     expect(result.errors.some((e) => e.rule === "semantic.connection_endpoint")).toBe(true);
   });
 
+  it("rejects a component id that collides with a context user", () => {
+    const collided = JSON.parse(JSON.stringify(minimalValidSpec));
+    collided.system.context = { users: [{ id: "comp-a", name: "User" }] };
+    const result = validateArchSpec(collided);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.rule === "semantic.component_context_id_collision")).toBe(true);
+  });
+
+  it("accepts secret_references and warns on embedded connection strings", () => {
+    const withSecret = JSON.parse(JSON.stringify(minimalValidSpec));
+    const component = withSecret.architecture.alternatives[0].components[0];
+    component.security = {
+      secret_references: [{ ref: "VAULT_STRIPE_SECRET_KEY", vault_provider: "aws-secrets-manager" }],
+    };
+    component.responsibility = "Connects with postgres://app:secret@db.internal/orders";
+    const result = validateArchSpec(withSecret);
+    expect(result.valid).toBe(true);
+    expect(result.errors).toHaveLength(0);
+    expect(result.warnings.some((w) => w.rule === "security.secret_shaped_value")).toBe(true);
+  });
+
   it("should detect component referencing undeclared requirement", () => {
     const unknownReq = JSON.parse(JSON.stringify(minimalValidSpec));
     unknownReq.architecture.alternatives[0].components[0].requirements = ["UNKNOWN-REQ-999"];

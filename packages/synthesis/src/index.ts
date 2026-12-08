@@ -24,5 +24,9 @@ export async function synthesizeAndBenchmarkArchitecture(
   aiConfig?: AIProviderConfig
 ): Promise<SynthesisResult> {
   const synthesis = await synthesizeWithAIOrFallback(brief, aiConfig);
-  return benchmarkSynthesizedAlternatives(brief, synthesis.normalized, synthesis.alternatives);
+  return {
+    ...benchmarkSynthesizedAlternatives(brief, synthesis.normalized, synthesis.alternatives),
+    source: synthesis.source,
+    aiError: synthesis.aiError,
+  };
 }

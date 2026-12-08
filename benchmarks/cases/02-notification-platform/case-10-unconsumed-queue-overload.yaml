@@ -47,14 +47,21 @@ architecture:
           type: message_queue
           technology: RabbitMQ
           responsibility: Buffer without consumers.
+          deployment:
+            replicas: 2
       connections:
         - id: c10-user-api
           from: end-user
           to: ingress-api
           protocol: synchronous
           transport: https
+          retry_policy:
+            max_attempts: 3
+            backoff: exponential
+            jitter: true
         - id: c10-api-queue
           from: ingress-api
           to: orphan-queue
           protocol: asynchronous
           transport: amqp
+          purpose: Publish via transactional outbox

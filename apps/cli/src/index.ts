@@ -11,6 +11,7 @@ import { reportCommand } from "./commands/report.js";
 import { listTestsCommand } from "./commands/tests.js";
 import { listScenariosCommand } from "./commands/scenarios.js";
 import { uiCommand } from "./commands/ui.js";
+import { diffCommand } from "./commands/diff.js";
 
 const program = new Command();
 
@@ -39,10 +40,18 @@ program
   .argument("<file>", "Path to ArchSpec YAML or JSON file")
   .option("-a, --alternative <id>", "Specific architecture alternative ID to evaluate")
   .option("-c, --category <categories>", "Comma-separated list of fitness test categories to run")
-  .option("-f, --format <format>", "Output format: markdown, json, or summary", "markdown")
+  .option("-f, --format <format>", "Output format: markdown, json, summary, or sarif", "markdown")
   .option("-o, --output <file>", "Write report to file instead of stdout")
-  .option("--fail-on <severity>", "Severity threshold to fail CI exit code: critical or warning", "critical")
+  .option("--fail-on <severity>", "Fail the process on failed, or also on warning", "critical")
+  .option("--pack <packs>", "Comma-separated optional packs: delivery, security, consistency")
   .action(evaluateCommand);
+
+program
+  .command("diff")
+  .description("Show fitness findings added and removed between two ArchSpec files")
+  .argument("<base>", "Baseline ArchSpec YAML or JSON file")
+  .argument("<head>", "Candidate ArchSpec YAML or JSON file")
+  .action(diffCommand);
 
 program
   .command("compare")

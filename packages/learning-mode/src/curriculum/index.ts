@@ -6,7 +6,7 @@ import {
   LearningCard,
   SystemDesignLesson,
 } from "../types.js";
-import { ACADEMY_RANK_TIERS, AcademyRankTier, CURRICULUM_TRACKS } from "./tracks.js";
+import { ACADEMY_RANK_TIERS, CURRICULUM_TRACKS, type AcademyRankTier } from "./tracks.js";
 import { BREAK_AND_FIX_LABS } from "./labs.js";
 import { LESSONS_FOUNDATIONS } from "./lessons-foundations.js";
 import { LESSONS_STORAGE } from "./lessons-storage.js";
@@ -22,9 +22,9 @@ import {
   CapacityPreset,
 } from "./interview-primer.js";
 
+export type { AcademyRankTier };
 export {
   ACADEMY_RANK_TIERS,
-  AcademyRankTier,
   CURRICULUM_TRACKS,
   BREAK_AND_FIX_LABS,
   LESSONS_FOUNDATIONS,

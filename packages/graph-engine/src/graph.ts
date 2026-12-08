@@ -95,16 +95,16 @@ export class ArchitectureGraph {
     return findOrphanedNodes(this.nodes, this.edges);
   }
 
-  public getReachableNodes(startNodeId: string): Set<string> {
-    return getReachableNodes(startNodeId, this.edges);
+  public getReachableNodes(startNodeId: string, maxHops = Number.POSITIVE_INFINITY): Set<string> {
+    return getReachableNodes(startNodeId, this.edges, maxHops);
   }
 
   public findSinglePointsOfFailure(): string[] {
     return findArticulationPoints(this.nodes, this.edges);
   }
 
-  public findPaths(startId: string, endId: string, syncOnly = false) {
-    return findPathsBetween(startId, endId, this.edges, syncOnly);
+  public findPaths(startId: string, endId: string, syncOnly = false, maxHops = 50) {
+    return findPathsBetween(startId, endId, this.edges, syncOnly, maxHops);
   }
 
   public getNodeMetrics(nodeId: string): NodeMetrics {

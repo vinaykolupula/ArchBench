@@ -117,17 +117,26 @@ export function compareAlternatives(result: EvaluationResult): AlternativeCompar
     conditionalRecommendation = `Only one alternative (${alts[0]?.alternativeName || "default"}) was provided. Author additional candidates to compare trade-offs.`;
   } else {
     // Find candidate that passed with least complexity
-    const passingAlts = alts.filter((a) => a.passed);
+    const passingAlts = alts.filter((a) => a.status !== "failed");
     if (passingAlts.length > 0) {
-      const simplest = passingAlts.sort(
-        (a, b) => a.justEnough.complexityVector.deployableCount - b.justEnough.complexityVector.deployableCount
-      )[0];
-      const otherAlts = passingAlts.filter((a) => a.alternativeId !== simplest.alternativeId);
+      const ranked = [...passingAlts].sort((a, b) =>
+        a.summary.criticalCount - b.summary.criticalCount ||
+        a.summary.errorCount - b.summary.errorCount ||
+        a.summary.warningCount - b.summary.warningCount ||
+        a.justEnough.complexityVector.deployableCount - b.justEnough.complexityVector.deployableCount
+      );
+      const winner = ranked[0];
+      const otherAlts = ranked.filter((a) => a.alternativeId !== winner.alternativeId);
+      if (winner.summary.warningCount > 0) {
+        uncertaintyNotes.push(
+          `"${winner.alternativeName}" still has ${winner.summary.warningCount} warning finding(s).`
+        );
+      }
 
       if (otherAlts.length > 0) {
-        conditionalRecommendation = `Candidate "${simplest.alternativeName}" is currently recommended as the least complex viable design satisfying all requirements. Candidate "${otherAlts[0].alternativeName}" may become justified if independent team ownership or scaling triggers are reached.`;
+        conditionalRecommendation = `Candidate "${winner.alternativeName}" is recommended by critical, error, then warning count, then deployable size. Candidate "${otherAlts[0].alternativeName}" remains a later option.`;
       } else {
-        conditionalRecommendation = `Candidate "${simplest.alternativeName}" is the only candidate that passed all fitness tests.`;
+        conditionalRecommendation = `Candidate "${winner.alternativeName}" is the only candidate that is not failed.`;
       }
     } else {
       conditionalRecommendation = `None of the candidate architectures passed all fitness tests. Resolve critical findings before proceeding.`;

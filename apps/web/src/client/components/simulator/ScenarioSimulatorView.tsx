@@ -14,6 +14,11 @@ import {
   Sliders,
 } from "lucide-react";
 
+function formatMetric(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return Math.round(value).toLocaleString();
+}
+
 export const ScenarioSimulatorView: React.FC = () => {
   const {
     scenarios,
@@ -189,7 +194,9 @@ export const ScenarioSimulatorView: React.FC = () => {
                       : "bg-red-950/60 text-red-300 border-red-800"
                   }`}
                 >
-                  STATUS: {simulationResult.healthImpact.toUpperCase()}
+                  STATUS: {simulationResult.status === "not_applicable"
+                    ? "NOT APPLICABLE"
+                    : simulationResult.healthImpact.toUpperCase()}
                 </span>
               ) : (
                 <span className="text-xs text-zinc-500">Awaiting simulation run</span>
@@ -206,10 +213,10 @@ export const ScenarioSimulatorView: React.FC = () => {
                       <span>Projected RPS</span>
                     </div>
                     <span className="text-2xl font-black text-zinc-100 mt-2 block font-mono">
-                      {simulationResult.projectedRps.toLocaleString()}
+                      {formatMetric(simulationResult.projectedRps)}
                     </span>
                     <span className="text-[10px] text-zinc-400 mt-1 block">
-                      From baseline 500 RPS
+                      Scenario arrival after the surge
                     </span>
                   </div>
 
@@ -219,10 +226,12 @@ export const ScenarioSimulatorView: React.FC = () => {
                       <span>Surge P99 Latency</span>
                     </div>
                     <span className="text-2xl font-black text-zinc-100 mt-2 block font-mono">
-                      {simulationResult.projectedLatencyMs} ms
+                      {simulationResult.projectedLatencyMs == null
+                        ? "—"
+                        : `${Math.round(simulationResult.projectedLatencyMs)} ms`}
                     </span>
                     <span className="text-[10px] text-zinc-400 mt-1 block">
-                      Baseline: 25 ms
+                      From the scenario expression
                     </span>
                   </div>
 
@@ -232,7 +241,9 @@ export const ScenarioSimulatorView: React.FC = () => {
                       <span>Drain Window</span>
                     </div>
                     <span className="text-2xl font-black text-zinc-100 mt-2 block font-mono">
-                      ~{simulationResult.queueDrainTimeSeconds}s
+                      {simulationResult.queueDrainTimeSeconds == null
+                        ? "—"
+                        : `${Math.round(simulationResult.queueDrainTimeSeconds)}s`}
                     </span>
                     <span className="text-[10px] text-zinc-400 mt-1 block">
                       Worker scaleout window
@@ -266,11 +277,33 @@ export const ScenarioSimulatorView: React.FC = () => {
                     </div>
                   ) : (
                     <p className="text-xs text-zinc-400 leading-relaxed">
-                      Zero single-point-of-failure outages detected under this traffic surge. The
-                      asynchronous message queues absorb incoming spikes without cascading timeouts.
+                      No outage target was injected, so the graph walk has no downstream blast radius.
                     </p>
                   )}
                 </div>
+
+                {simulationResult.notApplicableReason && (
+                  <p className="text-xs text-amber-300 leading-relaxed">
+                    {simulationResult.notApplicableReason}
+                  </p>
+                )}
+
+                {simulationResult.assertions && simulationResult.assertions.length > 0 && (
+                  <div className="space-y-2">
+                    {simulationResult.assertions.map((assertion) => (
+                      <div
+                        key={assertion.id}
+                        className="text-xs font-mono text-zinc-300 bg-[#131519] border border-zinc-800 rounded-lg px-3 py-2"
+                      >
+                        <span className={assertion.passed ? "text-emerald-300" : "text-red-300"}>
+                          {assertion.passed ? "PASS" : "FAIL"}
+                        </span>
+                        <span className="text-zinc-500"> · {assertion.severity} · </span>
+                        {assertion.message}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
               <div className="py-16 text-center text-zinc-500 space-y-3 font-mono">
